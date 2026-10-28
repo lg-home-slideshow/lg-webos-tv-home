@@ -201,14 +201,15 @@ start_uxair() {
 # if not), and while Home is on screen its page must have sent a heartbeat
 # in the last 30 s. Twice in a row wrong: LG's Home back, and the watch ends.
 watchloop() {
-    bad=0; uxair_check=0
+    bad=0; uxair_missing=0
     while taken; do
         sleep 10
-        # UxAir closed (or killed): back in the background, at most every 10
-        # minutes and only while the Home screen shows (its window flashes up)
-        uxair_check=$((uxair_check + 1))
-        if [ $uxair_check -ge 60 ] && home_in_front && screen_on && ! uxair_running; then
-            uxair_check=0; start_uxair
+        # UxAir closed (the TV closes all apps when switched off): back in the
+        # background ~20 s after the screen is on again, whatever app is in
+        # front (it hands the screen back to it); retried at most every minute
+        if screen_on && ! uxair_running; then uxair_missing=$((uxair_missing + 1)); else uxair_missing=0; fi
+        if [ $uxair_missing -ge 2 ]; then
+            uxair_missing=-4; start_uxair
         fi
         if ! server_up; then
             log "watch: server not answering, restarting it"
