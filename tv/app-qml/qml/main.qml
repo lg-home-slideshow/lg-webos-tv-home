@@ -77,11 +77,7 @@ WebOSWindow {
         api("GET", "/api/state", null, function (s) {
             // no answer (at boot the server can start after us): again shortly
             if (!s) { loadRetry.cb = cb; loadRetry.start(); return; }
-            // a new object, so the bindings that read config see the change
-            var c = {}, k;
-            for (k in config) c[k] = config[k];
-            for (k in s.config) c[k] = s.config[k];
-            config = c;
+            applyConfig(s.config);
             tiles = s.tiles || [];
             order = s.order || [];
             dockSaved = s.dock && s.dock.length ? s.dock : null;
@@ -90,6 +86,14 @@ WebOSWindow {
             rebuild();
             if (cb) cb();
         });
+    }
+
+    // a new object, so the bindings that read config (photo timer, clock) see the change
+    function applyConfig(cfg) {
+        var c = {}, k;
+        for (k in config) c[k] = config[k];
+        for (k in cfg) c[k] = cfg[k];
+        config = c;
     }
 
     function save() {
@@ -243,6 +247,20 @@ WebOSWindow {
         next.source = server + photos[photoIndex];
     }
     Timer { id: photoTimer; interval: Math.max(config.photoSeconds, 5) * 1000; repeat: true; running: photos.length > 1; onTriggered: nextPhoto() }
+    // A new list keeps the photo on screen where it is; if it was removed, the next one comes now.
+    function setPhotos(list) {
+        var current = photoIndex >= 0 && photoIndex < photos.length ? photos[photoIndex] : "";
+        photos = list;
+        photoIndex = list.indexOf(current);
+        if (photoIndex === -1 && list.length) nextPhoto();
+    }
+    function showPhoto(url) {
+        var i = photos.indexOf(url);
+        if (i === -1) return;
+        photoIndex = (i - 1 + photos.length) % photos.length;
+        nextPhoto();
+        photoTimer.restart();
+    }
 
     Item {
         id: bgRoot
@@ -643,10 +661,14 @@ WebOSWindow {
     // ---- heartbeat (the watchdog's sign of life) and coming back to Home -----------------------
     Timer {
         interval: 5000; repeat: true; running: true; triggeredOnStart: true
-        onTriggered: api("POST", "/api/heartbeat", {}, function (r) {
+        onTriggered: api("POST", "/api/heartbeat", { photo: photoIndex >= 0 && photoIndex < photos.length ? photos[photoIndex] : "" }, function (r) {
             if (r && r.bench) bench();
             // new photos (Install-TVHome.ps1, Change photos): the new list, and the next photo from it
             if (r && r.remote && r.remote.reload) load(function () { photoIndex = -1; nextPhoto(); });
+            // the photo page (port 8651): photos added, removed or reordered; one to show now
+            if (r && r.photos) setPhotos(r.photos);
+            if (r && r.show) showPhoto(r.show);
+            if (r && r.config) applyConfig(r.config);
             if (r && r.remote && /^(dock|drawer|photo)$/.test(r.remote.area)) {   // a test from ssh
                 if (r.remote.area === "drawer" && area !== "drawer") openDrawer(); else area = r.remote.area;
                 if (typeof r.remote.index === "number") { if (area === "drawer") drawerIndex = r.remote.index; else dockIndex = r.remote.index; }

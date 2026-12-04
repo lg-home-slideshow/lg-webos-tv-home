@@ -55,7 +55,7 @@ done
 chmod 755 "$DEST/tv-home.sh" "$DEST/boot-hook.sh"
 # App folders file by file: while TV Home is the Home, app-qml (or app) is
 # mounted over LG's Home's folder and must stay the same folder.
-for d in app app-qml ui; do
+for d in app app-qml ui photos-ui; do
     mkdir -p "$DEST/$d" && cp -R "$NEW/tv/$d/." "$DEST/$d/" || fail "cannot write $DEST/$d"
 done
 cp "$NEW/config.json" "$DEST/config.json" || fail "cannot write $DEST/config.json"

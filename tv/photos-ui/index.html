@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f0f11">
+<title>TV Home Photos</title>
+<!-- Served by the TV itself (server.js, port 8651): dark cards, a numbered
+     filmstrip, drag to reorder. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0f0f11;
+  --surface: #1a1a1f;
+  --surface2: #222228;
+  --border: rgba(255,255,255,0.08);
+  --border-active: rgba(255,255,255,0.2);
+  --text: #e8e8ec;
+  --muted: #6e6e80;
+  --accent: #6c63ff;
+  --accent2: #a78bfa;
+  --green: #34d399;
+  --red: #f87171;
+  --amber: #fbbf24;
+  --radius: 14px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  display: flex; flex-direction: column; align-items: center;
+  padding: 48px 16px 80px;
+  -webkit-tap-highlight-color: transparent;
+}
+header {
+  width: 100%; max-width: 680px;
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 40px;
+}
+.logo { font-size: 15px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.logo span { color: var(--accent2); }
+.status-dot { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--green); }
+.status-dot::before {
+  content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor;
+  animation: pulse 2s ease-in-out infinite;
+}
+.status-dot.off { color: var(--red); }
+.status-dot.off::before { animation: none; }
+@keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: 0.4 } }
+
+main { width: 100%; max-width: 680px; }
+h1 {
+  font-size: 32px; font-weight: 600; letter-spacing: -0.5px; margin-bottom: 8px;
+  background: linear-gradient(135deg, #e8e8ec 0%, #a78bfa 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+}
+.subtitle { font-size: 15px; color: var(--muted); margin-bottom: 32px; line-height: 1.5; }
+
+/* drop zone */
+.dropzone {
+  display: block;   /* a <label>, so the whole box opens the file picker */
+  border: 1.5px dashed var(--border); border-radius: var(--radius);
+  background: var(--surface);
+  padding: 48px 24px; text-align: center; cursor: pointer;
+  transition: all 0.2s; position: relative;
+}
+.dropzone:hover, .dropzone.drag-over { border-color: var(--accent); background: rgba(108,99,255,0.05); }
+.dropzone input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+.dropzone.busy { pointer-events: none; opacity: 0.6; }
+.dz-icon { font-size: 36px; margin-bottom: 14px; }
+.dz-title { font-size: 17px; font-weight: 500; margin-bottom: 8px; }
+.dz-sub { font-size: 13px; color: var(--muted); line-height: 1.5; }
+.dz-types { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
+.dz-type {
+  padding: 4px 10px; border-radius: 20px; font-size: 12px; font-family: 'DM Mono', monospace;
+  background: var(--surface2); border: 1px solid var(--border); color: var(--muted);
+}
+
+/* upload progress */
+.upload-progress-wrap { margin-top: 12px; display: none; }
+.upload-progress-wrap.show { display: block; }
+.progress-track { height: 6px; background: rgba(255,255,255,0.08); border-radius: 3px; overflow: hidden; margin-bottom: 8px; }
+.progress-fill { height: 100%; width: 0%; background: var(--accent); border-radius: 3px; transition: width 0.25s ease; }
+.progress-label { font-size: 12px; color: var(--muted); font-family: 'DM Mono', monospace; text-align: center; }
+.notice {
+  margin-top: 12px; padding: 11px 14px; border-radius: 10px; font-size: 13px; line-height: 1.5; display: none;
+  background: rgba(248,113,113,0.08); border: 1px solid rgba(248,113,113,0.3); color: var(--text);
+}
+.notice.show { display: block; }
+
+/* the slideshow card */
+.current-card {
+  margin-top: 36px; background: var(--surface);
+  border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 20px 24px;
+}
+.current-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 12px; }
+.current-title { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.current-name { font-size: 14px; font-family: 'DM Mono', monospace; color: var(--text); line-height: 1.5; }
+.deck-saved { font-size: 12px; color: var(--accent2); opacity: 0; transition: opacity 0.25s; white-space: nowrap; }
+.deck-saved.show { opacity: 1; }
+.deck-saved.bad { color: var(--red); }
+.empty { color: var(--muted); font-size: 14px; padding: 28px 0 8px; text-align: center; }
+
+/* The strip bleeds to the card's edges and fades out where it continues. */
+.deck-strip-wrap { position: relative; margin: 0 -24px; }
+.deck-strip-wrap .deck-strip { padding-left: 24px; padding-right: 24px; }
+.deck-strip-wrap::before, .deck-strip-wrap::after {
+  content: ''; position: absolute; top: 0; bottom: 10px; width: 56px;
+  pointer-events: none; z-index: 2; opacity: 0; transition: opacity 0.18s ease;
+}
+.deck-strip-wrap::before { left: 0; background: linear-gradient(90deg, var(--surface) 20%, transparent); }
+.deck-strip-wrap::after { right: 0; background: linear-gradient(270deg, var(--surface) 20%, transparent); }
+.deck-strip-wrap.more-left::before { opacity: 1; }
+.deck-strip-wrap.more-right::after { opacity: 1; }
+
+.deck-strip {
+  display: flex; align-items: stretch; gap: 14px;
+  overflow-x: auto; overflow-y: hidden;
+  padding: 26px 2px 14px;
+  scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.22) transparent;
+}
+.deck-strip::-webkit-scrollbar { height: 8px; }
+.deck-strip::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.22); border-radius: 4px; }
+.deck-strip::-webkit-scrollbar-track { background: transparent; }
+.deck-strip::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+.deck-card {
+  position: relative; flex: 0 0 220px; width: 220px;
+  background: var(--surface2); border: 1px solid rgba(255,255,255,0.07);
+  border-radius: 14px; padding: 10px 10px 14px;
+  cursor: grab;
+  touch-action: pan-y;   /* the page still scrolls on touch; horizontal drags are ours */
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  transition: border-color 0.15s, box-shadow 0.15s, opacity 0.2s;
+}
+.deck-card:hover { border-color: rgba(255,255,255,0.18); }
+.deck-card:focus-visible { outline: none; border-color: var(--accent2); box-shadow: 0 0 0 3px rgba(108,99,255,0.25); }
+.deck-card.dragging {
+  cursor: grabbing; pointer-events: none; z-index: 5;
+  border-color: var(--accent2); box-shadow: 0 14px 30px rgba(0,0,0,0.45); transition: none;
+}
+.deck-strip.drag-active .deck-card:not(.dragging) { transition: transform 0.18s ease; }
+.deck-card.removing { opacity: 0.35; pointer-events: none; }
+
+/* the photo on the TV right now */
+.deck-card.current { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.deck-current {
+  position: absolute; top: -24px; left: 0;
+  display: none; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 700; color: var(--accent2); letter-spacing: 0.02em;
+}
+.deck-card.current .deck-current { display: flex; }
+.deck-current::before {
+  content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--accent2);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+.deck-thumb { position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: rgba(0,0,0,0.35); }
+.deck-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.deck-pos {
+  position: absolute; top: 8px; left: 8px;
+  min-width: 26px; height: 26px; padding: 0 7px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 8px; background: rgba(108,99,255,0.92); color: #fff;
+  font-size: 13px; font-weight: 700;
+}
+.deck-remove {
+  position: absolute; top: 8px; right: 8px;
+  width: 28px; height: 28px; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(10,10,12,0.72); color: rgba(255,255,255,0.9);
+  border: none; border-radius: 8px; font-size: 12px; line-height: 1; cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.deck-remove:hover, .deck-remove:focus-visible { background: rgba(248,113,113,0.92); color: #fff; outline: none; }
+.deck-name {
+  margin-top: 11px; font-size: 14px; color: var(--text); font-family: 'DM Mono', monospace;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.deck-sub { font-size: 13px; color: var(--muted); margin-top: 3px; }
+
+/* seconds per photo */
+.setting-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin-top: 14px; padding: 12px 14px;
+  background: var(--surface2); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px;
+}
+.setting-label { font-size: 14px; color: var(--text); }
+.setting-label small { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.select {
+  appearance: none; -webkit-appearance: none;
+  padding: 9px 34px 9px 12px; border-radius: 8px;
+  background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23a78bfa' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 12px center;
+  border: 1.5px solid var(--border); color: var(--text);
+  font-family: 'DM Mono', monospace; font-size: 13px; cursor: pointer;
+  transition: border-color 0.2s;
+}
+.select:hover { border-color: var(--border-active); }
+.select:focus { outline: none; border-color: var(--accent); }
+.select option { background: var(--surface2); color: var(--text); }
+
+.hint { font-size: 12.5px; color: var(--muted); line-height: 1.6; margin-top: 14px; }
+.hint kbd {
+  font-family: 'DM Mono', monospace; font-size: 11px; padding: 1px 6px; border-radius: 5px;
+  background: var(--surface2); border: 1px solid var(--border);
+}
+
+@media (max-width: 520px) {
+  body { padding-top: 28px; }
+  header { margin-bottom: 28px; }
+  h1 { font-size: 27px; }
+  .current-card { padding: 18px 16px; }
+  .deck-strip-wrap { margin: 0 -16px; }
+  .deck-strip-wrap .deck-strip { padding-left: 16px; padding-right: 16px; }
+  .deck-card { flex-basis: 180px; width: 180px; }
+  .dropzone { padding: 36px 18px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">TV <span>Home</span></div>
+  <span class="status-dot" id="status">Connected</span>
+</header>
+
+<main>
+  <h1>Photos</h1>
+  <p class="subtitle">The background photos of the TV's Home screen. They change in this order.</p>
+
+  <label class="dropzone" id="dropzone">
+    <input type="file" id="file" accept="image/*" multiple>
+    <div class="dz-icon">🖼️</div>
+    <div class="dz-title">Drop photos here, or tap to choose</div>
+    <div class="dz-sub">Big photos are scaled to 4K here before they go to the TV</div>
+    <div class="dz-types">
+      <span class="dz-type">JPG</span><span class="dz-type">PNG</span>
+      <span class="dz-type">WEBP</span><span class="dz-type">HEIC</span>
+    </div>
+  </label>
+  <div class="upload-progress-wrap" id="progress">
+    <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+    <div class="progress-label" id="progress-label"></div>
+  </div>
+  <div class="notice" id="notice"></div>
+
+  <div class="current-card">
+    <div class="current-header">
+      <span class="current-title">Slideshow</span>
+      <span class="deck-saved" id="saved"></span>
+    </div>
+    <div class="current-name" id="summary">Loading…</div>
+    <div class="setting-row">
+      <label class="setting-label" for="seconds">Next photo after<small>How long each photo stays on the TV</small></label>
+      <select class="select" id="seconds">
+        <option value="10">10 s</option>
+        <option value="15">15 s</option>
+        <option value="20">20 s</option>
+        <option value="30">30 s</option>
+        <option value="45">45 s</option>
+        <option value="60">1 min</option>
+        <option value="120">2 min</option>
+        <option value="300">5 min</option>
+        <option value="600">10 min</option>
+        <option value="1800">30 min</option>
+        <option value="3600">1 hour</option>
+      </select>
+    </div>
+    <div class="deck-strip-wrap" id="strip-wrap">
+      <div class="deck-strip" id="deck-list"></div>
+    </div>
+    <p class="hint" id="hint">Tap a photo to show it on the TV now. Drag to reorder, or select one and use <kbd>←</kbd> <kbd>→</kbd>.</p>
+  </div>
+</main>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const deckStrip = $('deck-list');
+let photos = [];          // [{name, url, thumb}]
+let shown = '';           // the photo on the TV now
+let seconds = 30;
+let maxPhotos = 300;
+
+// ── talking to the TV ────────────────────────────────────────────────────────
+function api(method, url, data) {
+  return fetch(url, {
+    method,
+    headers: data ? { 'Content-Type': 'application/json' } : {},
+    body: data ? JSON.stringify(data) : undefined,
+    cache: 'no-store'
+  }).then(r => r.json().catch(() => ({})).then(j => {
+    if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+    return j;
+  }));
+}
+function setOnline(ok) {
+  const s = $('status');
+  s.classList.toggle('off', !ok);
+  s.textContent = ok ? 'Connected' : 'TV not reachable';
+}
+function notice(text) {
+  const n = $('notice');
+  n.textContent = text || '';
+  n.classList.toggle('show', !!text);
+}
+function flashSaved(text, bad) {
+  const el = $('saved');
+  el.textContent = text;
+  el.classList.toggle('bad', !!bad);
+  el.classList.add('show');
+  clearTimeout(flashSaved.t);
+  flashSaved.t = setTimeout(() => el.classList.remove('show'), 2000);
+}
+
+function load() {
+  return api('GET', '/api/photos').then(apply).then(() => setOnline(true)).catch(() => setOnline(false));
+}
+function duration(s) {
+  return s % 3600 === 0 ? (s / 3600) + ' h' : s % 60 === 0 ? (s / 60) + ' min' : s + ' s';
+}
+// The list, plus the TV's own value if it is not one of the choices (set in the setup).
+function showSeconds() {
+  const sel = $('seconds');
+  if (document.activeElement === sel) return;   // not while choosing
+  if (![...sel.options].some(o => Number(o.value) === seconds)) {
+    const o = new Option(duration(seconds), seconds);
+    const after = [...sel.options].find(x => Number(x.value) > seconds);
+    sel.add(o, after || null);
+  }
+  sel.value = String(seconds);
+}
+$('seconds').addEventListener('change', e => {
+  const s = Number(e.target.value);
+  api('POST', '/api/settings', { photoSeconds: s })
+    .then(info => { seconds = info.seconds; summary(); flashSaved('✓ New photo every ' + duration(seconds)); })
+    .catch(err => { flashSaved('✕ ' + err.message, true); load(); });
+});
+
+function apply(info) {
+  if (info.seconds && info.seconds !== seconds) { seconds = info.seconds; summary(); }
+  showSeconds();
+  if (info.max) maxPhotos = info.max;
+  shown = info.shown || '';
+  // a drag in progress keeps its own order; the next poll catches up
+  if (deckDrag) return;
+  const names = info.photos.map(p => p.name).join('\n');
+  if (names !== photos.map(p => p.name).join('\n') ||
+      info.photos.some((p, i) => p.thumb !== photos[i].thumb)) {
+    photos = info.photos;
+    render();
+  }
+  markCurrent();
+}
+
+// ── the filmstrip ────────────────────────────────────────────────────────────
+function render() {
+  const keepFocus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.name : null;
+  deckStrip.textContent = '';
+  photos.forEach(p => {
+    const card = document.createElement('div');
+    card.className = 'deck-card';
+    card.tabIndex = 0;
+    card.dataset.name = p.name;
+    card.setAttribute('aria-label', p.name + ' — tap to show on the TV, drag or use the arrow keys to reorder');
+    card.innerHTML =
+      '<span class="deck-current">On TV</span>' +
+      '<div class="deck-thumb"><img alt="" draggable="false" loading="lazy">' +
+      '<span class="deck-pos"></span>' +
+      '<button type="button" class="deck-remove" title="Remove photo" aria-label="Remove photo">✕</button></div>' +
+      '<div class="deck-name"></div><div class="deck-sub">Photo</div>';
+    card.querySelector('img').src = p.thumb;
+    card.querySelector('img').addEventListener('load', updateStripEdges);
+    card.querySelector('.deck-name').textContent = p.name;
+    card.querySelector('.deck-name').title = p.name;
+    deckStrip.appendChild(card);
+  });
+  renumberDecks();
+  summary();
+  $('strip-wrap').style.display = photos.length ? '' : 'none';
+  $('hint').style.display = photos.length ? '' : 'none';
+  if (keepFocus) { const c = cardByName(keepFocus); if (c) c.focus(); }
+  updateStripEdges();
+}
+function summary() {
+  const n = photos.length;
+  $('summary').textContent = n
+    ? n + ' photo' + (n === 1 ? '' : 's') + ' · ' + duration(seconds) + ' each · drag to reorder'
+    : 'No photos yet: add some above.';
+}
+function deckCards() { return [...deckStrip.querySelectorAll('.deck-card')]; }
+function cardByName(name) { return deckCards().find(c => c.dataset.name === name); }
+function renumberDecks() {
+  const cards = deckCards();
+  cards.forEach((c, i) => { c.querySelector('.deck-pos').textContent = i + 1; });
+  return cards.map(c => c.dataset.name);
+}
+let lastCurrent = null;
+function markCurrent() {
+  deckCards().forEach(c => c.classList.toggle('current', c.dataset.name === shown));
+  if (shown && shown !== lastCurrent) {
+    lastCurrent = shown;
+    const c = cardByName(shown);
+    if (c) centreInStrip(c);
+  }
+}
+function centreInStrip(card) {
+  if (deckDrag) return;   // never yank the strip mid-drag
+  const s = deckStrip.getBoundingClientRect(), c = card.getBoundingClientRect();
+  const delta = (c.left - s.left) - (deckStrip.clientWidth - c.width) / 2;
+  if (Math.abs(delta) < 4) return;
+  deckStrip.scrollTo({ left: deckStrip.scrollLeft + delta, behavior: 'smooth' });
+}
+function updateStripEdges() {
+  const wrap = deckStrip.parentElement;
+  const max = deckStrip.scrollWidth - deckStrip.clientWidth;
+  wrap.classList.toggle('more-left', deckStrip.scrollLeft > 4);
+  wrap.classList.toggle('more-right', deckStrip.scrollLeft < max - 4);
+}
+
+let orderTimer = null;
+function saveOrder(order) {
+  clearTimeout(orderTimer);
+  // debounced: a few arrow presses in a row cost one request
+  orderTimer = setTimeout(() => {
+    photos = order.map(n => photos.find(p => p.name === n)).filter(Boolean);
+    api('POST', '/api/photos/order', { order })
+      .then(() => flashSaved('✓ Order saved'))
+      .catch(e => { flashSaved('✕ Could not save order', true); load(); });
+  }, 400);
+}
+
+function showOnTv(card) {
+  const name = card.dataset.name;
+  api('POST', '/api/photos/show', { name })
+    .then(() => { shown = name; markCurrent(); flashSaved('✓ On the TV in a few seconds'); })
+    .catch(e => flashSaved('✕ ' + e.message, true));
+}
+
+function removePhoto(card) {
+  const name = card.dataset.name;
+  if (!confirm('Remove this photo from the TV?')) return;
+  card.classList.add('removing');
+  api('POST', '/api/photos/delete', { name })
+    .then(info => { photos = []; apply(info); flashSaved('✓ Removed'); })
+    .catch(e => { card.classList.remove('removing'); flashSaved('✕ ' + e.message, true); });
+}
+
+// ── drag to reorder ──────────────────────────────────────────────────────────
+// Pointer events rather than HTML5 drag-and-drop: the
+// same code works for mouse, trackpad and touch.
+let deckDrag = null;
+
+function deckDragStart(e) {
+  if (e.target.closest('.deck-remove')) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  const card = e.target.closest('.deck-card');
+  if (!card) return;
+  const r = card.getBoundingClientRect();
+  deckDrag = { card, grabX: e.clientX - r.left, startX: e.clientX, startY: e.clientY, moved: false, scrolled: false };
+  // capture on the strip: reordering moves the card in the DOM
+  deckStrip.setPointerCapture(e.pointerId);
+}
+function deckDragMove(e) {
+  if (!deckDrag) return;
+  const { card } = deckDrag;
+  // a few pixels of slack, so a tap or a vertical scroll is never a drag
+  if (!deckDrag.moved) {
+    if (Math.abs(e.clientY - deckDrag.startY) > 8 && Math.abs(e.clientY - deckDrag.startY) > Math.abs(e.clientX - deckDrag.startX)) {
+      deckDrag.scrolled = true;
+    }
+    if (deckDrag.scrolled || Math.abs(e.clientX - deckDrag.startX) < 6) return;
+    deckDrag.moved = true;
+    card.classList.add('dragging');
+    deckStrip.classList.add('drag-active');
+  }
+  e.preventDefault();
+  card.style.transform = '';
+  const slot = card.getBoundingClientRect();
+  card.style.transform = 'translateX(' + (e.clientX - slot.left - deckDrag.grabX) + 'px)';
+  // the dragged card has pointer-events:none, so this finds the card under it
+  const over = document.elementFromPoint(e.clientX, e.clientY);
+  const target = over && over.closest && over.closest('.deck-card');
+  if (target && target !== card && target.parentNode === deckStrip) {
+    const tr = target.getBoundingClientRect();
+    deckStrip.insertBefore(card, e.clientX < tr.left + tr.width / 2 ? target : target.nextSibling);
+    renumberDecks();
+  }
+  // auto-scroll against either end of the strip
+  const sr = deckStrip.getBoundingClientRect();
+  if (e.clientX < sr.left + 60) deckStrip.scrollLeft -= 12;
+  else if (e.clientX > sr.right - 60) deckStrip.scrollLeft += 12;
+}
+function deckDragEnd(e) {
+  if (!deckDrag) return;
+  const { card, moved, scrolled } = deckDrag;
+  deckDrag = null;
+  card.style.transform = '';
+  card.classList.remove('dragging');
+  deckStrip.classList.remove('drag-active');
+  if (moved) saveOrder(renumberDecks());
+  else if (!scrolled && e.type === 'pointerup') showOnTv(card);
+}
+function moveDeck(card, delta) {
+  const cards = deckCards();
+  const j = cards.indexOf(card) + delta;
+  if (j < 0 || j >= cards.length) return;
+  deckStrip.insertBefore(card, delta < 0 ? cards[j] : cards[j].nextSibling);
+  card.focus();
+  card.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+  saveOrder(renumberDecks());
+}
+
+deckStrip.addEventListener('pointerdown', deckDragStart);
+deckStrip.addEventListener('pointermove', deckDragMove);
+deckStrip.addEventListener('pointerup', deckDragEnd);
+deckStrip.addEventListener('pointercancel', deckDragEnd);
+deckStrip.addEventListener('click', e => {
+  const b = e.target.closest('.deck-remove');
+  if (b) removePhoto(b.closest('.deck-card'));
+});
+deckStrip.addEventListener('keydown', e => {
+  const card = e.target.closest('.deck-card');
+  if (!card || e.target.closest('.deck-remove')) return;
+  if (e.key === 'ArrowLeft') { e.preventDefault(); moveDeck(card, -1); }
+  if (e.key === 'ArrowRight') { e.preventDefault(); moveDeck(card, 1); }
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showOnTv(card); }
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removePhoto(card); }
+});
+deckStrip.addEventListener('scroll', updateStripEdges, { passive: true });
+addEventListener('resize', updateStripEdges);
+
+// ── uploading ────────────────────────────────────────────────────────────────
+// Each photo is drawn into a canvas first: scaled so it still fills a 4K
+// screen, turned upright (the TV ignores EXIF rotation), and without its
+// metadata (no location goes to the TV). A small copy is the thumbnail here.
+function decode(file) {
+  if (window.createImageBitmap) {
+    return createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => decodeImg(file));
+  }
+  return decodeImg(file);
+}
+function decodeImg(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('cannot read this picture')); };
+    img.src = url;
+  });
+}
+function scaled(src, coverW, coverH, quality) {
+  const w = src.width, h = src.height;
+  const s = Math.min(1, Math.max(coverW / w, coverH / h));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(w * s));
+  c.height = Math.max(1, Math.round(h * s));
+  const g = c.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(src, 0, 0, c.width, c.height);
+  return new Promise((resolve, reject) =>
+    c.toBlob(b => b ? resolve(b) : reject(new Error('cannot convert this picture')), 'image/jpeg', quality));
+}
+function send(url, blob, onProgress) {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', url);
+    x.setRequestHeader('Content-Type', 'application/octet-stream');
+    if (onProgress) x.upload.onprogress = e => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+    x.onload = () => {
+      let j = {};
+      try { j = JSON.parse(x.responseText); } catch (e) {}
+      if (x.status >= 200 && x.status < 300) resolve(j); else reject(new Error(j.error || ('HTTP ' + x.status)));
+    };
+    x.onerror = () => reject(new Error('TV not reachable'));
+    x.send(blob);
+  });
+}
+
+let busy = false;
+async function upload(files) {
+  files = [...files].filter(f => /^image\//.test(f.type) || /\.(heic|heif|jpe?g|png|webp)$/i.test(f.name));
+  if (!files.length || busy) return;
+  if (photos.length + files.length > maxPhotos) {
+    notice('The TV keeps at most ' + maxPhotos + ' photos. Remove some first.');
+    return;
+  }
+  busy = true;
+  notice('');
+  $('dropzone').classList.add('busy');
+  $('progress').classList.add('show');
+  const failed = [];
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i];
+    const label = (files.length > 1 ? (i + 1) + ' / ' + files.length + ' · ' : '') + f.name;
+    const progress = p => {
+      $('progress-fill').style.width = ((i + p) / files.length * 100).toFixed(1) + '%';
+      $('progress-label').textContent = label + ' · ' + Math.round(p * 100) + '%';
+    };
+    progress(0);
+    try {
+      const img = await decode(f);
+      const full = await scaled(img, 3840, 2160, 0.9);
+      const thumb = await scaled(img, 480, 270, 0.8);
+      if (img.close) img.close();
+      const r = await send('/api/photos', full, p => progress(p * 0.95));
+      await send('/api/thumb?name=' + encodeURIComponent(r.name), thumb).catch(() => {});
+      progress(1);
+    } catch (e) {
+      failed.push(f.name + ': ' + e.message);
+    }
+  }
+  $('progress-label').textContent = (files.length - failed.length) + ' of ' + files.length + ' added';
+  setTimeout(() => $('progress').classList.remove('show'), 1800);
+  if (failed.length) notice('Not added — ' + failed.join(' · '));
+  $('dropzone').classList.remove('busy');
+  $('file').value = '';
+  busy = false;
+  await load();
+  deckStrip.scrollTo({ left: deckStrip.scrollWidth, behavior: 'smooth' });
+}
+
+$('file').addEventListener('change', e => upload(e.target.files));
+const dz = $('dropzone');
+['dragenter', 'dragover'].forEach(t => dz.addEventListener(t, e => { e.preventDefault(); dz.classList.add('drag-over'); }));
+['dragleave', 'drop'].forEach(t => dz.addEventListener(t, e => { e.preventDefault(); dz.classList.remove('drag-over'); }));
+dz.addEventListener('drop', e => upload(e.dataTransfer.files));
+// dropping anywhere else on the page should not open the photo in the tab
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => e.preventDefault());
+
+load();
+setInterval(() => { if (!busy && !document.hidden) load(); }, 5000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+</script>
+</body>
+</html>

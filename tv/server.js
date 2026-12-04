@@ -5,10 +5,15 @@
 // serves their icons, launches them and keeps the dock order. It runs with
 // the TV's own Node (v16) as root and calls /usr/bin/luna-send.
 //
+// A second, smaller server is the photo page for phones and computers on the
+// home network (http://<tv-ip>:8651/): upload, reorder and remove the Home's
+// background photos. It can do nothing else - no apps, no launching.
+//
 //   node server.js              on the TV, http://127.0.0.1:8650/
 //   node server.js --demo       on a PC: no TV, the page shows the demo apps from ui/demo.js
 //   options: --port N  --host H (default 127.0.0.1; 0.0.0.0 to reach it from
 //            another device - there is no login, so only on a trusted network)
+//            --photo-port N (default 8651; 0 = no photo page)
 'use strict';
 
 var http = require('http');
@@ -26,6 +31,8 @@ var HOST = arg('--host', '127.0.0.1');
 var CONFIG_FILE = path.join(ROOT, 'config.json');
 var STATE_FILE = path.join(ROOT, 'state.json');   // dock order, written by the page
 var PHOTOS = path.join(ROOT, 'photos');
+var THUMBS = path.join(PHOTOS, '.thumbs');   // small copies for the photo page
+var PHOTO_PORT = Number(arg('--photo-port', 8651));
 
 var DEFAULT_CONFIG = {
   name: '',
@@ -34,6 +41,9 @@ var DEFAULT_CONFIG = {
   photoSeconds: 30,
   dockSize: 6,     // apps in the dock until you change it
   dockMax: 12,     // the dock's tiles get narrower up to this many
+  photoPage: true, // the photo page on the home network (port 8651)
+  photoToken: '',  // if set, the photo page needs http://<tv-ip>:8651/?k=<token> once
+  photoHosts: [],  // names besides IP addresses, localhost and *.local it answers to
   // LG's promotions and helpers that are never shown as tiles
   hiddenApps: ['com.webos.app.lgchannels', 'com.webos.app.sportsteamsettings', 'amazon.alexa.view',
     'com.webos.app.camera', 'com.webos.app.lifeonscreen', 'com.webos.app.homeconnect',
@@ -94,12 +104,16 @@ function listTiles(cb) {
   });
 }
 
-function photos() {
-  try {
-    return fs.readdirSync(PHOTOS).filter(function (n) { return /\.(jpe?g|png|webp)$/i.test(n); }).sort()
-      .map(function (n) { return '/photos/' + encodeURIComponent(n); });
-  } catch (e) { return []; }
+// The photo files in slideshow order: the order saved by the photo page, then
+// any others (new from the installer) by name.
+function photoNames() {
+  var names;
+  try { names = fs.readdirSync(PHOTOS).filter(function (n) { return /^[^.].*\.(jpe?g|png|webp)$/i.test(n); }).sort(); } catch (e) { return []; }
+  var saved = (readJson(STATE_FILE, {}).photoOrder || []).filter(function (n) { return names.indexOf(n) !== -1; });
+  return saved.concat(names.filter(function (n) { return saved.indexOf(n) === -1; }));
 }
+function photoUrl(n) { return '/photos/' + encodeURIComponent(n); }
+function photos() { return photoNames().map(photoUrl); }
 
 // ---- http -------------------------------------------------------------------------
 var TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css',
@@ -130,6 +144,10 @@ function body(req, cb) {
 var lastHeartbeat = 0;
 var benchWanted = false, benchResult = null;
 var remoteCmd = null;
+var shownPhoto = '';          // the photo on the Home screen now (its /photos/ url)
+var photosChanged = false;    // the photo page changed the list: the Home takes it at its next heartbeat
+var showPhoto = null;         // ... and a photo to show right away
+var configChanged = false;    // ... and new settings (seconds per photo)
 
 http.createServer(function (req, res) {
   var url = decodeURIComponent((req.url || '/').split('?')[0]);
@@ -218,15 +236,203 @@ http.createServer(function (req, res) {
     return body(req, function (b) { remoteCmd = b; send(res, 200, { ok: true }); });
   }
 
-  // The page reports it is alive; the Home takeover's watchdog reads this.
+  // The page reports it is alive (and the photo it shows); the Home takeover's
+  // watchdog reads this. The answer carries the photo page's changes.
   if (req.method === 'POST' && url === '/api/heartbeat') {
-    lastHeartbeat = Date.now();
-    var bench = benchWanted; benchWanted = false;
-    var remote = remoteCmd; remoteCmd = null;
-    return send(res, 200, { ok: true, bench: bench, remote: remote });
+    return body(req, function (b) {
+      lastHeartbeat = Date.now();
+      if (typeof b.photo === 'string') shownPhoto = b.photo;
+      var bench = benchWanted; benchWanted = false;
+      var remote = remoteCmd; remoteCmd = null;
+      var list = photosChanged ? photos() : null; photosChanged = false;
+      var show = showPhoto; showPhoto = null;
+      var cfg = configChanged ? config() : null; configChanged = false;
+      send(res, 200, { ok: true, bench: bench, remote: remote, photos: list, show: show, config: cfg });
+    });
   }
   if (req.method === 'GET' && url === '/api/heartbeat') return send(res, 200, { last: lastHeartbeat, age: lastHeartbeat ? Date.now() - lastHeartbeat : null });
 
   send(res, 404, { error: 'not found' });
 }).on('error', function (e) { log('server error: ' + e.message); process.exit(1); })
   .listen(PORT, HOST, function () { log('TV Home on http://' + HOST + ':' + PORT + (DEMO ? ' (demo, no TV)' : '')); });
+
+// ---- the photo page (home network) ------------------------------------------------
+// Only the photos: list, upload, reorder, remove, show one now. As Glasshouse's
+// dashboard does: no CORS headers, POSTs from another site's page are refused
+// (Origin must match Host), only IP addresses, localhost and *.local are
+// answered (no DNS rebinding), and uploads must be application/octet-stream
+// with a Content-Length (a form on another site cannot send that unasked).
+var MAX_PHOTOS = 300;
+var MAX_UPLOAD = 40 * 1024 * 1024;
+var MAX_THUMB = 2 * 1024 * 1024;
+
+function hostAllowed(req) {
+  var h = String(req.headers.host || '').toLowerCase().replace(/:\d+$/, '').replace(/^\[|\]$/g, '');
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(h) || h.indexOf(':') !== -1 || h === 'localhost' || /\.local$/.test(h)) return true;
+  return config().photoHosts.map(function (x) { return String(x).toLowerCase(); }).indexOf(h) !== -1;
+}
+function sameOrigin(req) {
+  var o = req.headers.origin;
+  return !o || String(o).replace(/^https?:\/\//, '') === String(req.headers.host || '');
+}
+function cookie(req, name) {
+  var m = String(req.headers.cookie || '').match(new RegExp('(?:^|;\\s*)' + name + '=([^;]*)'));
+  return m ? decodeURIComponent(m[1]) : '';
+}
+// The token, if one is set: ?k= once (then a cookie), or Authorization: Bearer.
+function tokenOk(req, query) {
+  var t = config().photoToken;
+  if (!t) return true;
+  var auth = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+  return query.k === t || auth === t || cookie(req, 'tvhome_k') === t;
+}
+function magicExt(buf) {
+  if (buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return '.jpg';
+  if (buf.length > 8 && buf.toString('hex', 0, 8) === '89504e470d0a1a0a') return '.png';
+  if (buf.length > 12 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') return '.webp';
+  return '';
+}
+// The raw request body into memory, at most max bytes; null if too big.
+function rawBody(req, max, cb) {
+  var chunks = [], size = 0, done = false;
+  req.on('data', function (c) {
+    if (done) return;
+    size += c.length;
+    if (size > max) { done = true; cb(null); req.destroy(); return; }
+    chunks.push(c);
+  });
+  req.on('end', function () { if (!done) { done = true; cb(Buffer.concat(chunks)); } });
+  req.on('error', function () { if (!done) { done = true; cb(null); } });
+}
+function writeAtomic(file, data) {
+  fs.writeFileSync(file + '.part', data);
+  fs.renameSync(file + '.part', file);
+}
+function thumbOf(n) { return fs.existsSync(path.join(THUMBS, n + '.jpg')) ? '/thumbs/' + encodeURIComponent(n + '.jpg') : photoUrl(n); }
+function photoInfo() {
+  return { photos: photoNames().map(function (n) { return { name: n, url: photoUrl(n), thumb: thumbOf(n) }; }),
+           shown: decodeURIComponent(shownPhoto.replace(/^\/photos\//, '')), seconds: config().photoSeconds,
+           max: MAX_PHOTOS };
+}
+function savePhotoOrder(names) {
+  var st = readJson(STATE_FILE, {});
+  st.photoOrder = names;
+  fs.writeFileSync(STATE_FILE, JSON.stringify(st, null, 2));
+  photosChanged = true;
+}
+
+function photoPage(req, res) {
+  var parts = (req.url || '/').split('?');
+  var url = decodeURIComponent(parts[0]);
+  var query = {};
+  (parts[1] || '').split('&').forEach(function (kv) {
+    var i = kv.indexOf('=');
+    if (i > 0) { try { query[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1)); } catch (e) {} }
+  });
+  if (!hostAllowed(req)) return send(res, 403, { error: 'use the TV\'s IP address, or add this name to photoHosts in config.json' });
+  if (!tokenOk(req, query)) return send(res, 401, { error: 'token needed: open http://<tv-ip>:' + PHOTO_PORT + '/?k=<token> once' });
+  if (req.method !== 'GET' && !sameOrigin(req)) return send(res, 403, { error: 'cross-origin request refused' });
+
+  if (req.method === 'GET' && (url === '/' || url === '/index.html')) {
+    // first visit with the token: a cookie, and the token out of the address bar
+    if (query.k && config().photoToken) {
+      res.writeHead(302, { Location: '/', 'Set-Cookie': 'tvhome_k=' + encodeURIComponent(query.k) +
+        '; HttpOnly; SameSite=Strict; Path=/; Max-Age=31536000' });
+      return res.end();
+    }
+    return sendFile(res, path.join(ROOT, 'photos-ui'), 'index.html');
+  }
+  if (req.method === 'GET' && url.indexOf('/photos/') === 0) return sendFile(res, PHOTOS, url.slice(8));
+  if (req.method === 'GET' && url.indexOf('/thumbs/') === 0) return sendFile(res, THUMBS, url.slice(8));
+  if (req.method === 'GET' && url === '/api/photos') return send(res, 200, photoInfo());
+
+  // A photo, already scaled by the page: application/octet-stream, JPEG/PNG/WebP.
+  if (req.method === 'POST' && url === '/api/photos') {
+    if (!/^application\/octet-stream/.test(req.headers['content-type'] || '') || !req.headers['content-length'])
+      return send(res, 415, { error: 'send the photo as application/octet-stream' });
+    if (photoNames().length >= MAX_PHOTOS) return send(res, 409, { error: 'at most ' + MAX_PHOTOS + ' photos' });
+    return rawBody(req, MAX_UPLOAD, function (buf) {
+      if (!buf) return send(res, 413, { error: 'photo too big (40 MB at most)' });
+      var ext = magicExt(buf);
+      if (!ext) return send(res, 415, { error: 'not a JPEG, PNG or WebP picture' });
+      var d = new Date(), p2 = function (x) { return (x < 10 ? '0' : '') + x; };
+      var name = d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + '-' + p2(d.getHours()) + p2(d.getMinutes()) +
+        p2(d.getSeconds()) + '-' + Math.random().toString(36).slice(2, 8) + ext;
+      try {
+        fs.mkdirSync(PHOTOS, { recursive: true });
+        writeAtomic(path.join(PHOTOS, name), buf);
+        savePhotoOrder(photoNames());   // the new one at the end
+      } catch (e) { return send(res, 500, { error: 'cannot save: ' + e.message }); }
+      log('photo page: added ' + name + ' (' + Math.round(buf.length / 1024) + ' KB)');
+      send(res, 200, { ok: true, name: name });
+    });
+  }
+  // Its small copy for this page: JPEG, for a photo that exists.
+  if (req.method === 'POST' && url === '/api/thumb') {
+    var tn = String(query.name || '');
+    if (photoNames().indexOf(tn) === -1) return send(res, 404, { error: 'no such photo' });
+    if (!/^application\/octet-stream/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'application/octet-stream' });
+    return rawBody(req, MAX_THUMB, function (buf) {
+      if (!buf || magicExt(buf) !== '.jpg') return send(res, 415, { error: 'a JPEG of at most 2 MB' });
+      try { fs.mkdirSync(THUMBS, { recursive: true }); writeAtomic(path.join(THUMBS, tn + '.jpg'), buf); }
+      catch (e) { return send(res, 500, { error: e.message }); }
+      send(res, 200, { ok: true });
+    });
+  }
+
+  var json = /^application\/json/.test(req.headers['content-type'] || '');
+  if (req.method === 'POST' && !json) return send(res, 415, { error: 'application/json' });
+
+  if (req.method === 'POST' && url === '/api/photos/order') {
+    return body(req, function (b) {
+      var names = photoNames();
+      if (!Array.isArray(b.order)) return send(res, 400, { error: 'order needed' });
+      var order = b.order.filter(function (n, i) { return names.indexOf(n) !== -1 && b.order.indexOf(n) === i; });
+      savePhotoOrder(order.concat(names.filter(function (n) { return order.indexOf(n) === -1; })));
+      send(res, 200, photoInfo());
+    });
+  }
+  if (req.method === 'POST' && url === '/api/photos/delete') {
+    return body(req, function (b) {
+      if (photoNames().indexOf(b.name) === -1) return send(res, 404, { error: 'no such photo' });
+      try {
+        fs.unlinkSync(path.join(PHOTOS, b.name));
+        try { fs.unlinkSync(path.join(THUMBS, b.name + '.jpg')); } catch (e) {}
+        savePhotoOrder(photoNames());
+      } catch (e) { return send(res, 500, { error: e.message }); }
+      log('photo page: removed ' + b.name);
+      send(res, 200, photoInfo());
+    });
+  }
+  // Seconds per photo, into config.json (where the setup puts it too).
+  if (req.method === 'POST' && url === '/api/settings') {
+    return body(req, function (b) {
+      var s = Math.round(Number(b.photoSeconds));
+      if (!(s >= 5 && s <= 86400)) return send(res, 400, { error: 'photoSeconds: 5 to 86400' });
+      try {
+        var c = readJson(CONFIG_FILE, {});
+        c.photoSeconds = s;
+        writeAtomic(CONFIG_FILE, JSON.stringify(c, null, 4));
+      } catch (e) { return send(res, 500, { error: 'cannot save: ' + e.message }); }
+      configChanged = true;
+      log('photo page: ' + s + ' s per photo');
+      send(res, 200, photoInfo());
+    });
+  }
+  if (req.method === 'POST' && url === '/api/photos/show') {
+    return body(req, function (b) {
+      if (photoNames().indexOf(b.name) === -1) return send(res, 404, { error: 'no such photo' });
+      showPhoto = photoUrl(b.name);
+      send(res, 200, { ok: true });
+    });
+  }
+  send(res, 404, { error: 'not found' });
+}
+
+if (PHOTO_PORT && config().photoPage) {
+  http.createServer(photoPage)
+    .on('error', function (e) { log('photo page: ' + e.message + ' (no photo page)'); })
+    .listen(PHOTO_PORT, '0.0.0.0', function () {
+      log('photo page on port ' + PHOTO_PORT + (config().photoToken ? ' (token set)' : ' (no token: anyone on the home network can change the photos)'));
+    });
+}

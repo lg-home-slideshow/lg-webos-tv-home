@@ -14,6 +14,8 @@ dock. No banners, no ads, no recommendations.
 - **All apps** one step down: apps, inputs, and the ones you hid
 - **Hold OK** on any app to move it, add it to the dock, hide it or uninstall it
 - **Photos only**: one step up, and the dock and clock make way
+- **Photos from your phone**: add, reorder and remove them in the browser,
+  show one right away, and set how long each one stays
 - App icons that bring their own background (Spotify, Emby...) fill their tile
 - Works with the arrow keys and with the Magic Remote's pointer
 
@@ -46,7 +48,8 @@ Get the latest ZIP from [Releases](https://github.com/lg-home-slideshow/lg-webos
 
 ## How to use it
 
-1. Put your photos in the `Fotos` folder. They are shown in file-name order,
+1. Put your photos in the `Fotos` folder. They are shown in file-name order
+   (until you reorder them on the [photo page](#photos-from-your-phone)),
    starting at a random one.
 2. Double-click **`Start.cmd`** and choose **1 Install or update**.
 3. Answer the questions: the TV's IP address, the SSH key, the name for the
@@ -54,7 +57,33 @@ Get the latest ZIP from [Releases](https://github.com/lg-home-slideshow/lg-webos
 4. The setup checks the TV, prepares the photos, copies everything over and
    makes TV Home the Home screen. Your answers are remembered for the next run.
 
-To change only the photos later, choose **2 Change photos**.
+To change only the photos later, use the photo page below, or choose
+**2 Change photos** to replace them all from the `Fotos` folder.
+
+## Photos from your phone
+
+Open **`http://<tv-ip>:8651`** on a phone or computer at home (the TV's IP
+address is in `settings.json`, or on the TV under Settings → Network). Tip:
+add it to your phone's home screen.
+
+<img src="docs/photo-page.jpg" alt="The photo page on a phone" width="300">
+
+- **Add photos**: tap the box and pick them. Big photos are scaled to 4K and
+  turned upright on the phone first, and their location data is left out.
+- **Reorder**: drag a photo along the strip (on a computer also ◀ ▶ on a
+  selected photo). The slideshow follows this order.
+- **Show one now**: tap it. The photo on the TV right now is marked **On TV**.
+- **Remove**: ✕ on the photo.
+- **Next photo after**: how long each photo stays, from 10 seconds to an hour.
+
+The TV picks up changes within five seconds. **2 Change photos** in the setup
+replaces all photos, including those added here.
+
+The page can only manage the photos, nothing else on the TV. It has no login,
+so anyone on your home network can use it. Want one? Put
+`"photoToken": "something-long"` in `config.json` on the TV and open
+`http://<tv-ip>:8651/?k=something-long` once on each device. To switch the page
+off: `"photoPage": false`.
 
 ## On the TV
 
@@ -88,7 +117,7 @@ as well, add it to the dock as above.
 | | |
 |---|---|
 | 1 Install or update | everything described above; your dock order stays |
-| 2 Change photos | new photos only |
+| 2 Change photos | replaces all photos on the TV with those in `Fotos` (also those added from the phone) |
 | 3 Back up | saves TV Home's files, settings, dock and photos from the TV to a `tv-backup-*.tar.gz` here |
 | 4 Uninstall | gives LG's Home back and removes TV Home from the TV |
 
@@ -108,7 +137,8 @@ as well, add it to the dock as above.
   apps hidden there are hidden here too, and its slideshow is back whenever
   LG's Home is.
 - If [UxAir](https://github.com/depius/uxair-webos) (an AirPlay receiver) is
-  installed, TV Home starts it at each start with the request to stay in the
+  installed, TV Home starts it at each start, and again after the TV wakes up
+  (switching off closes all apps), with the request to stay in the
   background, so iPhones and iPads always find the TV. This needs a UxAir
   version that can run in the background; others open in front instead.
 - Tested on webOS 10.3.1 (LG OLED C4). Logs on the TV:
@@ -130,7 +160,11 @@ as well, add it to the dock as above.
   chip (Qt Quick).
 - **`tv/server.js`** runs with the TV's own Node.js on `127.0.0.1` only: it
   lists the apps and inputs from the app manager, serves their icons and your
-  photos, launches apps and keeps the dock order (`state.json`).
+  photos, launches apps and keeps the dock order (`state.json`). On port 8651
+  it also serves the photo page (`tv/photos-ui/`) to the home network; like
+  [Glasshouse](https://github.com/rorygallagher2024/glasshouse)'s dashboard it
+  refuses requests from other websites and from names other than an IP
+  address, `localhost` or `*.local`.
 - **`Install-TVHome.ps1`** (Windows) asks the questions, prepares the photos
   and sends everything with **`install.sh`** over one SSH connection;
   `install.sh` checks the TV, installs, links the boot hook
