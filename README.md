@@ -8,26 +8,43 @@ dock. No banners, no ads, no recommendations.
 
 <sub>▶ [Drag the divider yourself](https://lg-home-slideshow.github.io/lg-webos-tv-home/)</sub>
 
+**On the TV**
+
 - **Your photos** as the background, cross-fading and slowly drifting
 - **Clock, greeting and date**, with your name if you like
 - **A dock** for your favourite apps and inputs (HDMI), in your order
-- **All apps** one step down: apps, inputs, and the ones you hid, with the
-  TV's IP address and the photo page's address at the bottom
+- **All apps** one step down: apps, inputs and the ones you hid, with the
+  TV's IP address at the bottom
 - **Hold OK** on any app to move it, add it to the dock, hide it or uninstall it
-- **Photos only**: one step up, and the dock and clock make way
-- **Photos from your phone**: add, reorder and remove them in the browser,
-  show one right away, and set how long each one stays
-- App icons that bring their own background (Spotify, Emby...) fill their tile
+- **Photos only** one step up: the dock and clock make way
 - Works with the arrow keys and with the Magic Remote's pointer
 
-Nothing on the TV's system is changed: TV Home is laid over LG's Home in
-memory at every start. If TV Home ever stops answering, the TV gets LG's Home
-back by itself; uninstalling, or a start without the boot hook, brings back
-LG's Home exactly as it was.
+**From your phone**
+
+- **A photo page** in the browser: add, reorder and remove the photos, show
+  one right away, and set how long each one stays
+
+**Safe**
+
+- Nothing on the TV's system is changed: TV Home is laid over LG's Home in
+  memory at every start
+- If TV Home stops answering, the TV gets LG's Home back by itself;
+  uninstalling brings back LG's Home exactly as it was
 
 ![TV Home: background photos changing](docs/backgrounds.gif)
 
 ![All apps](docs/all-apps.jpg)
+
+## Contents
+
+- [What you need](#what-you-need)
+- [Install](#install)
+- [Using it on the TV](#using-it-on-the-tv)
+- [Photos from your phone](#photos-from-your-phone)
+- [The setup menu](#the-setup-menu)
+- [Settings](#settings)
+- [Good to know](#good-to-know)
+- [How it works](#how-it-works)
 
 ## What you need
 
@@ -37,56 +54,31 @@ LG's Home exactly as it was.
 - A Windows PC on the same network (Windows 10 or 11; OpenSSH is built in)
 - Optional: **ffmpeg** (`winget install Gyan.FFmpeg.Essentials`) to prepare
   photos in any format (HEIC, WebP...) and at the TV's size. Without it, JPG
-  and PNG photos are sent as they are.
+  and PNG photos are sent as they are. Photos added from the phone never
+  need it.
 - The TV's root password (default `alpine`), asked once per run. The setup
   offers to create an SSH key on the first run; after that no password is
   needed, and after the TV's next restart only that key can log in.
 
-## Download
+## Install
 
-Get the latest ZIP from [Releases](https://github.com/lg-home-slideshow/lg-webos-tv-home/releases)
-(or **Code > Download ZIP** above) and unpack it anywhere on your PC.
-
-## How to use it
-
-1. Put your photos in the `Fotos` folder. They are shown in file-name order
-   (until you reorder them on the [photo page](#photos-from-your-phone)),
-   starting at a random one.
-2. Double-click **`Start.cmd`** and choose **1 Install or update**.
-3. Answer the questions: the TV's IP address, the SSH key, the name for the
+1. Get the latest `TV-Home.zip` from
+   [Releases](https://github.com/lg-home-slideshow/lg-webos-tv-home/releases)
+   and unpack it anywhere on your PC.
+2. Put your photos in the `Fotos` folder (or leave it empty and add them from
+   your phone later).
+3. Double-click **`Start.cmd`** and choose **1 Install or update**.
+4. Answer the questions: the TV's IP address, the SSH key, the name for the
    greeting, the language of the date, the clock, and seconds per photo.
-4. The setup checks the TV, prepares the photos, copies everything over and
+5. The setup checks the TV, prepares the photos, copies everything over and
    makes TV Home the Home screen. Your answers are remembered for the next run.
 
-To change only the photos later, use the photo page below, or choose
-**2 Change photos** to replace them all from the `Fotos` folder.
+**Updating:** unpack the new ZIP, copy your `settings.json` over, and run
+**1 Install or update** again. The dock, hidden apps and the photo page's
+settings stay. Photos in `Fotos` replace **all** photos on the TV, including
+those added from the phone; leave `Fotos` empty to keep the TV's photos.
 
-## Photos from your phone
-
-Open **`http://<tv-ip>:8651`** on a phone or computer at home (the TV's IP
-address is at the bottom of All apps on the TV, ▼ from the dock). Tip:
-add it to your phone's home screen.
-
-<img src="docs/photo-page.jpg" alt="The photo page on a phone" width="300">
-
-- **Add photos**: tap the box and pick them. Big photos are scaled to 4K and
-  turned upright on the phone first, and their location data is left out.
-- **Reorder**: drag a photo along the strip (on a computer also ◀ ▶ on a
-  selected photo). The slideshow follows this order.
-- **Show one now**: tap it. The photo on the TV right now is marked **On TV**.
-- **Remove**: ✕ on the photo.
-- **Next photo after**: how long each photo stays, from 10 seconds to an hour.
-
-The TV picks up changes within five seconds. **2 Change photos** in the setup
-replaces all photos, including those added here.
-
-The page can only manage the photos, nothing else on the TV. It has no login,
-so anyone on your home network can use it. Want one? Put
-`"photoToken": "something-long"` in `config.json` on the TV and open
-`http://<tv-ip>:8651/?k=something-long` once on each device. To switch the page
-off: `"photoPage": false`.
-
-## On the TV
+## Using it on the TV
 
 | Key | What it does |
 |---|---|
@@ -113,37 +105,81 @@ hidden apps wait there, dimmed, in a section called **Hidden**. Hold OK on the
 app and choose **Show again**. It is back in All apps; to have it in the dock
 as well, add it to the dock as above.
 
-## Menu
+**Finding the TV's IP address:** press ▼ for All apps. The address, and the
+photo page's address, are at the bottom.
+
+## Photos from your phone
+
+Open **`http://<tv-ip>:8651`** on a phone or computer at home. The address is
+at the bottom of All apps on the TV. Tip: add it to your phone's home screen.
+
+<img src="docs/photo-page.jpg" alt="The photo page on a phone" width="300">
+
+- **Add photos**: tap the box and pick them. Big photos are scaled to 4K and
+  turned upright on the phone first, and their location data is left out.
+- **Reorder**: drag a photo along the strip (on a computer also ◀ ▶ on a
+  selected photo). The slideshow follows this order.
+- **Show one now**: tap it. The photo on the TV right now is marked **On TV**.
+- **Remove**: ✕ on the photo.
+- **Next photo after**: how long each photo stays, from 10 seconds to an hour.
+
+The TV picks up changes within a few seconds.
+
+The page can only manage the photos, nothing else on the TV. It refuses
+requests from other websites, but it has no login: anyone on your home network
+can use it. To add one, see `photoToken` under [Settings](#settings).
+
+## The setup menu
 
 | | |
 |---|---|
-| 1 Install or update | everything described above; your dock order stays |
-| 2 Change photos | replaces all photos on the TV with those in `Fotos` (also those added from the phone) |
+| 1 Install or update | everything described above; your dock order stays, and the TV's photos too if `Fotos` is empty |
+| 2 Change photos | replaces **all** photos on the TV with those in `Fotos`, including those added from the phone |
 | 3 Back up | saves TV Home's files, settings, dock and photos from the TV to a `tv-backup-*.tar.gz` here |
 | 4 Uninstall | gives LG's Home back and removes TV Home from the TV |
 
+## Settings
+
+The setup writes `/home/root/tv-home/config.json` on the TV. A few settings
+are only there, for editing over SSH; they take effect after the TV's next
+restart (or `sh /home/root/tv-home/tv-home.sh start`).
+
+| Setting | Default | |
+|---|---|---|
+| `name` | | the name in the greeting (setup) |
+| `locale` | `en-GB` | the language of the date (setup) |
+| `hour24` | `true` | 24-hour clock (setup) |
+| `photoSeconds` | `30` | seconds per photo (setup, or the photo page) |
+| `dockSize` | `6` | apps in the dock at first |
+| `photoPage` | `true` | `false` switches the photo page off |
+| `photoToken` | | a login for the photo page: open `http://<tv-ip>:8651/?k=<token>` once on each device |
+| `photoHosts` | `[]` | names the photo page answers to besides IP addresses, `localhost` and `*.local` |
+
+The setup keeps `photoPage`, `photoToken` and `photoHosts` when it updates.
+
 ## Good to know
 
-- After switching the TV on from off, LG's Home shows for about two minutes
-  until TV Home takes over (the TV's app manager is ready only then). Waking
-  the TV from standby shows TV Home at once.
+- After switching the TV on from off (a full start), LG's Home shows for a
+  little while until TV Home takes over. Waking the TV from standby shows TV
+  Home at once.
 - Apps from the LG Content Store and the Homebrew Channel can be
   uninstalled; LG's own apps and the inputs can only be hidden.
 - Only one Home screen can take LG's Home's place at a time. Using
   [Glasshouse](https://github.com/rorygallagher2024/glasshouse)'s Home?
   Choose **Use LG Home** in its dashboard's Home tab first; that switches only
-  Glasshouse Home off. The setup checks for this.
+  Glasshouse Home off, the rest of Glasshouse keeps working. The setup checks
+  for this.
 - Works together with
   [LG Home Slideshow](https://github.com/lg-home-slideshow/lg-home-slideshow):
   apps hidden there are hidden here too, and its slideshow is back whenever
   LG's Home is.
-- If [UxAir](https://github.com/depius/uxair-webos) (an AirPlay receiver) is
-  installed, TV Home starts it at each start, and again after the TV wakes up
-  (switching off closes all apps), with the request to stay in the
-  background, so iPhones and iPads always find the TV. This needs a UxAir
-  version that can run in the background; others open in front instead.
-- Tested on webOS 10.3.1 (LG OLED C4). Logs on the TV:
-  `/home/root/tv-home/tv-home.log` and `server.log`.
+- **AirPlay:** if [UxAir](https://github.com/depius/uxair-webos) is
+  installed, TV Home starts it in the background at every start and again
+  after the TV wakes up (switching off closes all apps), so iPhones and iPads
+  always find the TV. This needs a UxAir version that can run in the
+  background; others open in front instead.
+- Tested on webOS 10.3.1 (LG OLED C4).
+- Logs on the TV: `/home/root/tv-home/tv-home.log` and `server.log`.
 - By hand on the TV (over SSH): `sh /home/root/tv-home/tv-home.sh status`,
   `give` (LG's Home back until the next start) and `take` (TV Home again).
 - `settings.json` holds your TV's address and the name in the greeting. Do not
@@ -155,14 +191,15 @@ as well, add it to the dock as above.
   at every start) mounts TV Home's app folder over LG's Home app under LG's
   app id, has the TV's app manager re-read it, and stops LG's Home: the Home
   button, Back out of an app and waking up then open TV Home. A watchdog gives
-  LG's Home back if TV Home stops answering. Everything is in memory; a
-  restart undoes it.
+  LG's Home back if TV Home stops answering, and starts UxAir again after a
+  wake-up. Everything is in memory; a restart undoes it.
 - **`tv/app-qml/`** is TV Home itself, a QML app drawn by the TV's graphics
   chip (Qt Quick).
-- **`tv/server.js`** runs with the TV's own Node.js on `127.0.0.1` only: it
-  lists the apps and inputs from the app manager, serves their icons and your
-  photos, launches apps and keeps the dock order (`state.json`). On port 8651
-  it also serves the photo page (`tv/photos-ui/`) to the home network; like
+- **`tv/server.js`** runs with the TV's own Node.js. On `127.0.0.1:8650`,
+  for TV Home only, it lists the apps and inputs from the app manager, serves
+  their icons and the photos, launches apps and keeps the dock order
+  (`state.json`). On port 8651 it serves the photo page (`tv/photos-ui/`) to
+  the home network; like
   [Glasshouse](https://github.com/rorygallagher2024/glasshouse)'s dashboard it
   refuses requests from other websites and from names other than an IP
   address, `localhost` or `*.local`.
@@ -173,7 +210,8 @@ as well, add it to the dock as above.
 - **`tv/ui/`** is an earlier version for the TV's web browser engine (slower
   on the TV), kept for trying the design on a PC: `node tv/server.js --demo`,
   then open http://127.0.0.1:8650/ (Enter = OK, Esc = Back, hold Enter =
-  options; a few JPGs in `tv/photos` give it a background).
+  options; a few JPGs in `tv/photos` give it a background). The photo page is
+  then at http://127.0.0.1:8651/.
 
 ## Credits
 

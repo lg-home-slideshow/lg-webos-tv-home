@@ -58,7 +58,17 @@ chmod 755 "$DEST/tv-home.sh" "$DEST/boot-hook.sh"
 for d in app app-qml ui photos-ui; do
     mkdir -p "$DEST/$d" && cp -R "$NEW/tv/$d/." "$DEST/$d/" || fail "cannot write $DEST/$d"
 done
-cp "$NEW/config.json" "$DEST/config.json" || fail "cannot write $DEST/config.json"
+# The setup's answers; settings made on the TV itself (the photo page's
+# token, switch and names) stay.
+if [ -f "$DEST/config.json" ]; then
+    /usr/bin/node -e 'var fs = require("fs"), n = JSON.parse(fs.readFileSync(process.argv[1])), o = {};
+        try { o = JSON.parse(fs.readFileSync(process.argv[2])); } catch (e) {}
+        ["photoPage", "photoToken", "photoHosts"].forEach(function (k) { if (k in o && !(k in n)) n[k] = o[k]; });
+        fs.writeFileSync(process.argv[2] + ".new", JSON.stringify(n, null, 4) + "\n");' "$NEW/config.json" "$DEST/config.json" &&
+        mv -f "$DEST/config.json.new" "$DEST/config.json" || fail "cannot write $DEST/config.json"
+else
+    cp "$NEW/config.json" "$DEST/config.json" || fail "cannot write $DEST/config.json"
+fi
 # Photos only when new ones were sent; the dock (state.json) always stays.
 if [ -d "$NEW/photos" ]; then
     rm -rf "$DEST/photos.new" && cp -R "$NEW/photos" "$DEST/photos.new" &&
