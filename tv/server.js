@@ -20,6 +20,7 @@ var http = require('http');
 var fs = require('fs');
 var path = require('path');
 var execFile = require('child_process').execFile;
+var os = require('os');
 var iconFill = require('./iconfill');
 
 var ROOT = __dirname;
@@ -112,6 +113,19 @@ function photoNames() {
   var saved = (readJson(STATE_FILE, {}).photoOrder || []).filter(function (n) { return names.indexOf(n) !== -1; });
   return saved.concat(names.filter(function (n) { return saved.indexOf(n) === -1; }));
 }
+// The TV's address on the home network (shown at the foot of All apps):
+// wired before wireless, the first IPv4 address that is not loopback.
+function lanAddress() {
+  var nets = os.networkInterfaces(), names = Object.keys(nets).sort(function (a, b) {
+    var rank = function (n) { return /^eth/.test(n) ? 0 : /^wlan/.test(n) ? 1 : 2; };
+    return rank(a) - rank(b);
+  });
+  for (var i = 0; i < names.length; i++) {
+    var a = (nets[names[i]] || []).filter(function (x) { return (x.family === 'IPv4' || x.family === 4) && !x.internal; })[0];
+    if (a) return a.address;
+  }
+  return '';
+}
 function photoUrl(n) { return '/photos/' + encodeURIComponent(n); }
 function photos() { return photoNames().map(photoUrl); }
 
@@ -173,7 +187,8 @@ http.createServer(function (req, res) {
       send(res, err ? 500 : 200, {
         demo: DEMO, error: err || null, config: config(), tiles: tiles || [],
         order: readJson(STATE_FILE, {}).order || [], dock: readJson(STATE_FILE, {}).dock || null,
-        hidden: readJson(STATE_FILE, {}).hidden || [], photos: photos()
+        hidden: readJson(STATE_FILE, {}).hidden || [], photos: photos(),
+        ip: lanAddress(), photoPort: PHOTO_PORT && config().photoPage ? PHOTO_PORT : 0
       });
     });
   }

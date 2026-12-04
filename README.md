@@ -11,7 +11,8 @@ dock. No banners, no ads, no recommendations.
 - **Your photos** as the background, cross-fading and slowly drifting
 - **Clock, greeting and date**, with your name if you like
 - **A dock** for your favourite apps and inputs (HDMI), in your order
-- **All apps** one step down: apps, inputs, and the ones you hid
+- **All apps** one step down: apps, inputs, and the ones you hid, with the
+  TV's IP address and the photo page's address at the bottom
 - **Hold OK** on any app to move it, add it to the dock, hide it or uninstall it
 - **Photos only**: one step up, and the dock and clock make way
 - **Photos from your phone**: add, reorder and remove them in the browser,
@@ -63,7 +64,7 @@ To change only the photos later, use the photo page below, or choose
 ## Photos from your phone
 
 Open **`http://<tv-ip>:8651`** on a phone or computer at home (the TV's IP
-address is in `settings.json`, or on the TV under Settings → Network). Tip:
+address is at the bottom of All apps on the TV, ▼ from the dock). Tip:
 add it to your phone's home screen.
 
 <img src="docs/photo-page.jpg" alt="The photo page on a phone" width="300">

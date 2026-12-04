@@ -35,6 +35,8 @@ WebOSWindow {
     property var dockSaved: null
     property var hiddenKeys: []
     property var photos: []
+    property string tvIp: ""        // the TV's address on the home network (foot of All apps)
+    property int photoPort: 0       // the photo page's port, 0 if it is off
 
     // what is shown, worked out from the state
     property var appsList: []
@@ -82,6 +84,8 @@ WebOSWindow {
             order = s.order || [];
             dockSaved = s.dock && s.dock.length ? s.dock : null;
             hiddenKeys = s.hidden || [];
+            tvIp = s.ip || "";
+            photoPort = s.photoPort || 0;
             if (s.photos && s.photos.length) photos = s.photos;
             rebuild();
             if (cb) cb();
@@ -440,7 +444,7 @@ WebOSWindow {
             id: drawerFlick
             x: 112; y: 96
             width: 1920 - 224; height: 1080 - 96
-            contentHeight: drawerCol.height + 120
+            contentHeight: drawerCol.height + 150
             interactive: false
             clip: false
             Behavior on contentY { NumberAnimation { duration: 450; easing.type: Easing.OutCubic } }
@@ -474,7 +478,8 @@ WebOSWindow {
                                     focused: area === "drawer" && drawerIndex === flat && !menuOptions
                                     onFocusedChanged: if (focused) {
                                         var p = dt.mapToItem(drawerCol, 0, 0);
-                                        drawerFlick.contentY = Math.max(0, p.y + dt.height + 90 - drawerFlick.height);
+                                        // room below for its name and the address line
+                                        drawerFlick.contentY = Math.max(0, p.y + dt.height + 120 - drawerFlick.height);
                                     }
                                     onHovered: if (!menuOptions) { area = "drawer"; drawerIndex = flat; }
                                     onClicked: { area = "drawer"; drawerIndex = flat; open(); }
@@ -485,6 +490,27 @@ WebOSWindow {
                         property int offset: modelData[2]
                     }
                 }
+            }
+        }
+
+        // The TV's address, to find it again when the router gives it a new one,
+        // on a dark fade so it reads over the tiles that scroll beneath it.
+        Rectangle {
+            visible: tvIp !== ""
+            anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+            height: 120
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: "#000c0c10" }
+                GradientStop { position: 1.0; color: "#b30c0c10" }
+            }
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 22
+                text: "IP address  " + tvIp + (photoPort ? "      ·      Photos  http://" + tvIp + ":" + photoPort : "")
+                color: "#a6ffffff"
+                font.pixelSize: 21
+                font.family: fontRegular.name
             }
         }
     }
