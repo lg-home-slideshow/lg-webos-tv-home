@@ -22,7 +22,7 @@ dock. No banners, no ads, no recommendations.
 **From your phone**
 
 - **A photo page** in the browser: add, reorder and remove the photos, show
-  one right away, and set how long each one stays
+  one right away, and set how long each one stays; with an optional password
 
 **Safe**
 
@@ -69,7 +69,8 @@ dock. No banners, no ads, no recommendations.
    your phone later).
 3. Double-click **`Start.cmd`** and choose **1 Install or update**.
 4. Answer the questions: the TV's IP address, the SSH key, the name for the
-   greeting, the language of the date, the clock, and seconds per photo.
+   greeting, the language of the date, the clock, seconds per photo, and
+   whether the photo page gets a password.
 5. The setup checks the TV, prepares the photos, copies everything over and
    makes TV Home the Home screen. Your answers are remembered for the next run.
 
@@ -123,11 +124,18 @@ at the bottom of All apps on the TV. Tip: add it to your phone's home screen.
 - **Remove**: ✕ on the photo.
 - **Next photo after**: how long each photo stays, from 10 seconds to an hour.
 
-The TV picks up changes within a few seconds.
+The TV picks up changes within a few seconds. It keeps up to 300 photos and
+3 GB in all, so its storage never fills up.
 
-The page can only manage the photos, nothing else on the TV. It refuses
-requests from other websites, but it has no login: anyone on your home network
-can use it. To add one, see `photoToken` under [Settings](#settings).
+The page can only manage the photos, nothing else on the TV, and it refuses
+requests from other websites.
+
+**Password:** without one, anyone on your home network can use the page. The
+setup (**1 Install or update**) asks whether to protect it with a password;
+run it again to change or remove the password. Each phone or computer then
+signs in once and stays signed in for 30 days (**Sign out** at the top right).
+After 5 wrong passwords from one device it waits 15 minutes. Only a hash of
+the password is stored on the TV, and changing it signs out every device.
 
 ## The setup menu
 
@@ -152,10 +160,12 @@ restart (or `sh /home/root/tv-home/tv-home.sh start`).
 | `photoSeconds` | `30` | seconds per photo (setup, or the photo page) |
 | `dockSize` | `6` | apps in the dock at first |
 | `photoPage` | `true` | `false` switches the photo page off |
-| `photoToken` | | a login for the photo page: open `http://<tv-ip>:8651/?k=<token>` once on each device |
+| `photoPassword` | | the photo page's password, as a hash (set by the setup) |
+| `photoToken` | | a key for scripts: `Authorization: Bearer <token>`, or open `http://<tv-ip>:8651/?k=<token>` once |
 | `photoHosts` | `[]` | names the photo page answers to besides IP addresses, `localhost` and `*.local` |
 
-The setup keeps `photoPage`, `photoToken` and `photoHosts` when it updates.
+The setup keeps `photoPage`, `photoToken` and `photoHosts` when it updates,
+and the password unless you change it.
 
 ## Good to know
 
@@ -198,7 +208,8 @@ The setup keeps `photoPage`, `photoToken` and `photoHosts` when it updates.
 - **`tv/server.js`** runs with the TV's own Node.js. On `127.0.0.1:8650`,
   for TV Home only, it lists the apps and inputs from the app manager, serves
   their icons and the photos, launches apps and keeps the dock order
-  (`state.json`). On port 8651 it serves the photo page (`tv/photos-ui/`) to
+  (`state.json`). Web pages in the TV's browser cannot use it: it refuses
+  requests from other origins and from names other than `127.0.0.1`/`localhost`. On port 8651 it serves the photo page (`tv/photos-ui/`) to
   the home network; like
   [Glasshouse](https://github.com/rorygallagher2024/glasshouse)'s dashboard it
   refuses requests from other websites and from names other than an IP

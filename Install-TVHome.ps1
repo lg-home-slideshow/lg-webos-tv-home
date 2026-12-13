@@ -56,7 +56,7 @@ function Load-Settings {
 
 function Save-Settings($s) {
     $keep = @{}
-    foreach ($k in $s.Keys) { if ($k -ne 'pendingKey') { $keep[$k] = $s[$k] } }
+    foreach ($k in $s.Keys) { if ($k -notmatch '^pending') { $keep[$k] = $s[$k] } }
     $json = $keep | ConvertTo-Json
     [IO.File]::WriteAllText($SettingsFile, $json, (New-Object Text.UTF8Encoding $false))
 }
@@ -150,6 +150,53 @@ function Ask-Settings($s) {
     if ($s.seconds -lt 5 -or $s.seconds -gt 3600) { throw 'Seconds per photo: 5 to 3600.' }
 }
 
+# --- the photo page's password. Only a hash goes to the TV (PBKDF2-SHA256,
+# checked there by server.js); the password itself is kept nowhere, and
+# settings.json only remembers whether one is set.
+function Read-Secret([string]$Question) {
+    if ([Console]::IsInputRedirected) { return [string](Read-Host $Question) }   # answers from a file
+    $ss = Read-Host $Question -AsSecureString
+    $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($ss)
+    try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) }
+}
+
+function Read-NewPassword {
+    for ($i = 0; $i -lt 3; $i++) {
+        $p1 = Read-Secret 'New password for the photo page (at least 6 characters)'
+        if ($p1.Length -lt 6) { Write-Host 'Too short: at least 6 characters.' -ForegroundColor Yellow; continue }
+        $p2 = Read-Secret 'The same password again'
+        if ($p1 -ceq $p2) { return $p1 }
+        Write-Host 'The two did not match.' -ForegroundColor Yellow
+    }
+    throw 'No password set: run the setup again.'
+}
+
+function Get-PasswordHash([string]$Password) {
+    $iter = 100000
+    $salt = New-Object byte[] 16
+    $rng = [Security.Cryptography.RandomNumberGenerator]::Create(); $rng.GetBytes($salt); $rng.Dispose()
+    $kdf = [Security.Cryptography.Rfc2898DeriveBytes]::new([Text.Encoding]::UTF8.GetBytes($Password), $salt, $iter,
+        [Security.Cryptography.HashAlgorithmName]::SHA256)
+    $hash = $kdf.GetBytes(32); $kdf.Dispose()
+    return 'pbkdf2-sha256${0}${1}${2}' -f $iter, [Convert]::ToBase64String($salt), [Convert]::ToBase64String($hash)
+}
+
+# $s.pendingPhotoPassword: $null = leave the TV's as it is, '' = none, else the new hash.
+function Ask-PhotoPassword($s) {
+    Write-Step 'Photo page'
+    Write-Host "Phones and computers at home can manage the photos at http://$($s.ip):8651."
+    Write-Host 'A password keeps others on your network out.'
+    $s.pendingPhotoPassword = $null
+    if ($s.photoPassword) {
+        $a = Ask "Password: Enter = keep it, 'new' = change it, '-' = no password" ''
+        if ($a -eq '-') { $s.pendingPhotoPassword = '' }
+        elseif ($a -eq 'new') { $s.pendingPhotoPassword = Get-PasswordHash (Read-NewPassword) }
+        elseif ($a) { throw "Unknown answer: $a" }
+    } elseif (AskYesNo 'Protect the photo page with a password?' $false) {
+        $s.pendingPhotoPassword = Get-PasswordHash (Read-NewPassword)
+    }
+}
+
 function Ask-Photos($s) {
     Write-Step 'Photos'
     $s.photos = Ask 'Folder with your photos for the background' $s.photos
@@ -186,6 +233,8 @@ function Build-Photos($s) {
 
 function Write-Config($s) {
     $cfg = [ordered]@{ name = [string]$s.name; locale = [string]$s.locale; hour24 = [bool]$s.hour24; photoSeconds = [int]$s.seconds; dockSize = 6 }
+    # left out = the TV keeps its password (install.sh)
+    if ($null -ne $s.pendingPhotoPassword) { $cfg.photoPassword = [string]$s.pendingPhotoPassword }
     [IO.File]::WriteAllText((Join-Path $Build 'config.json'), (($cfg | ConvertTo-Json) + "`n"), (New-Object Text.UTF8Encoding $false))
 }
 
@@ -223,6 +272,7 @@ function Install($s) {
     Test-Tools
     Ask-TV $s -OfferKey
     Ask-Settings $s
+    Ask-PhotoPassword $s
     Ask-Photos $s
     Save-Settings $s
     Build-Upload $s $true
@@ -237,7 +287,7 @@ function Change-Photos($s) {
         Write-Host 'No TV set up yet from this PC: run 1 Install first.' -ForegroundColor Yellow
         return
     }
-    $s.pendingKey = ''
+    $s.pendingKey = ''; $s.pendingPhotoPassword = $null
     Write-Host "TV: $($s.ip)"
     Ask-Photos $s
     Save-Settings $s
@@ -277,6 +327,12 @@ function Send-AndApply($s) {
         break
     }
     Write-Host 'Installed, and set to start with the TV.' -ForegroundColor Green
+    if ($null -ne $s.pendingPhotoPassword) {
+        $s.photoPassword = [bool]$s.pendingPhotoPassword; $s.pendingPhotoPassword = $null
+        Save-Settings $s
+        if ($s.photoPassword) { Write-Host 'The photo page asks for the password now; phones that were signed in sign in again.' -ForegroundColor Green }
+        else { Write-Host 'The photo page has no password now.' -ForegroundColor Yellow }
+    }
     if ($s.pendingKey) {
         $s.key = $s.pendingKey; $s.pendingKey = ''
         Save-Settings $s

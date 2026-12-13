@@ -59,11 +59,12 @@ for d in app app-qml ui photos-ui; do
     mkdir -p "$DEST/$d" && cp -R "$NEW/tv/$d/." "$DEST/$d/" || fail "cannot write $DEST/$d"
 done
 # The setup's answers; settings made on the TV itself (the photo page's
-# token, switch and names) stay.
+# token, switch and names) stay, and so does its password unless the setup
+# sent a new one (or "" for none).
 if [ -f "$DEST/config.json" ]; then
     /usr/bin/node -e 'var fs = require("fs"), n = JSON.parse(fs.readFileSync(process.argv[1])), o = {};
         try { o = JSON.parse(fs.readFileSync(process.argv[2])); } catch (e) {}
-        ["photoPage", "photoToken", "photoHosts"].forEach(function (k) { if (k in o && !(k in n)) n[k] = o[k]; });
+        ["photoPage", "photoToken", "photoHosts", "photoPassword"].forEach(function (k) { if (k in o && !(k in n)) n[k] = o[k]; });
         fs.writeFileSync(process.argv[2] + ".new", JSON.stringify(n, null, 4) + "\n");' "$NEW/config.json" "$DEST/config.json" &&
         mv -f "$DEST/config.json.new" "$DEST/config.json" || fail "cannot write $DEST/config.json"
 else
@@ -78,6 +79,7 @@ fi
 mkdir -p "$DEST/photos"
 [ -f "$DEST/kind" ] || echo qml > "$DEST/kind"
 chown -R root:root "$DEST"
+chmod 600 "$DEST/config.json"   # the photo page's password hash
 ln -sf "$DEST/boot-hook.sh" "$HOOK"
 
 # An SSH key from the PC: from the next TV start the Homebrew Channel then

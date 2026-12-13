@@ -3,235 +3,277 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0f0f11">
+<meta name="theme-color" content="#0c0c10">
 <title>TV Home Photos</title>
-<!-- Served by the TV itself (server.js, port 8651): dark cards, a numbered
-     filmstrip, drag to reorder. -->
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<!-- Served by the TV itself (server.js, port 8651), in TV Home's own look:
+     the photo on the TV as a blurred background, frosted glass panels,
+     white text and white focus rings. No web fonts: nothing leaves the home. -->
 <style>
 :root {
-  --bg: #0f0f11;
-  --surface: #1a1a1f;
-  --surface2: #222228;
-  --border: rgba(255,255,255,0.08);
-  --border-active: rgba(255,255,255,0.2);
-  --text: #e8e8ec;
-  --muted: #6e6e80;
-  --accent: #6c63ff;
-  --accent2: #a78bfa;
-  --green: #34d399;
-  --red: #f87171;
-  --amber: #fbbf24;
-  --radius: 14px;
+  --text: #fff;
+  --text2: rgba(255,255,255,0.74);   /* TV Home's #bdffffff */
+  --text3: rgba(255,255,255,0.55);
+  --glass: rgba(255,255,255,0.15);    /* the dock: #26ffffff */
+  --glass-border: rgba(255,255,255,0.24);   /* #3dffffff */
+  --dark: rgba(20,20,24,0.9);         /* menus and toasts: #e6141418 */
+  --danger: #ff453a;
+  --live: #34d399;
+  --radius: 28px;
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: #0c0c10; }
 body {
-  font-family: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  background: var(--bg);
+  font-family: var(--font);
   color: var(--text);
   min-height: 100vh;
   display: flex; flex-direction: column; align-items: center;
-  padding: 48px 16px 80px;
+  padding: 44px 16px 80px;
   -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
 }
+
+/* the photo on the TV, blurred, behind everything (as All apps on the TV) */
+.bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: #0c0c10; }
+.bg div {
+  position: absolute; inset: -60px;
+  background: center / cover no-repeat;
+  filter: blur(40px) saturate(1.1);
+  opacity: 0; transition: opacity 1.2s ease;
+}
+.bg div.on { opacity: 1; }
+.bg::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(12,12,16,0.62) 0%, rgba(12,12,16,0.55) 40%, rgba(12,12,16,0.82) 100%);
+}
+
 header {
   width: 100%; max-width: 680px;
   display: flex; align-items: center; justify-content: space-between;
-  margin-bottom: 40px;
+  margin-bottom: 36px;
 }
-.logo { font-size: 15px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-.logo span { color: var(--accent2); }
-.status-dot { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--green); }
+.logo { font-size: 17px; font-weight: 600; color: var(--text2); letter-spacing: 0.01em; }
+.header-right { display: flex; align-items: center; gap: 10px; }
+.status-dot {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 6px 12px; border-radius: 999px;
+  background: var(--glass); border: 1px solid var(--glass-border);
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+  font-size: 13px; color: var(--text2);
+}
 .status-dot::before {
-  content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor;
+  content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--live);
   animation: pulse 2s ease-in-out infinite;
 }
-.status-dot.off { color: var(--red); }
-.status-dot.off::before { animation: none; }
+.status-dot.off::before { background: var(--danger); animation: none; }
 @keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: 0.4 } }
+.signout {
+  padding: 6px 12px; border-radius: 999px;
+  background: var(--glass); border: 1px solid var(--glass-border);
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+  color: var(--text); font: inherit; font-size: 13px; cursor: pointer; transition: background 0.15s;
+}
+.signout:hover, .signout:focus-visible { background: rgba(255,255,255,0.28); outline: none; }
+.signout[hidden] { display: none; }
 
 main { width: 100%; max-width: 680px; }
-h1 {
-  font-size: 32px; font-weight: 600; letter-spacing: -0.5px; margin-bottom: 8px;
-  background: linear-gradient(135deg, #e8e8ec 0%, #a78bfa 100%);
-  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+h1 { font-size: 46px; font-weight: 300; letter-spacing: -0.5px; line-height: 1.1; margin-bottom: 10px; }
+.subtitle { font-size: 17px; color: var(--text2); margin-bottom: 28px; line-height: 1.45; }
+
+/* frosted glass, as TV Home's dock */
+.glass {
+  background: var(--glass); border: 1px solid var(--glass-border); border-radius: var(--radius);
+  -webkit-backdrop-filter: blur(30px) saturate(1.2); backdrop-filter: blur(30px) saturate(1.2);
 }
-.subtitle { font-size: 15px; color: var(--muted); margin-bottom: 32px; line-height: 1.5; }
 
 /* drop zone */
 .dropzone {
   display: block;   /* a <label>, so the whole box opens the file picker */
-  border: 1.5px dashed var(--border); border-radius: var(--radius);
-  background: var(--surface);
-  padding: 48px 24px; text-align: center; cursor: pointer;
-  transition: all 0.2s; position: relative;
+  padding: 40px 24px; text-align: center; cursor: pointer; position: relative;
+  transition: background 0.2s, box-shadow 0.2s, transform 0.2s;
 }
-.dropzone:hover, .dropzone.drag-over { border-color: var(--accent); background: rgba(108,99,255,0.05); }
+.dropzone:hover { background: rgba(255,255,255,0.2); }
+.dropzone.drag-over { background: rgba(255,255,255,0.24); box-shadow: 0 0 0 4px #fff; }
+.dropzone:focus-within { box-shadow: 0 0 0 4px #fff; }
 .dropzone input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
 .dropzone.busy { pointer-events: none; opacity: 0.6; }
-.dz-icon { font-size: 36px; margin-bottom: 14px; }
-.dz-title { font-size: 17px; font-weight: 500; margin-bottom: 8px; }
-.dz-sub { font-size: 13px; color: var(--muted); line-height: 1.5; }
-.dz-types { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
+.dz-icon {
+  width: 56px; height: 56px; margin: 0 auto 14px; border-radius: 18px;
+  display: flex; align-items: center; justify-content: center;
+  background: #fff; color: #111;
+}
+.dz-title { font-size: 19px; font-weight: 600; margin-bottom: 6px; }
+.dz-sub { font-size: 14px; color: var(--text2); line-height: 1.5; }
+.dz-types { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 16px; }
 .dz-type {
-  padding: 4px 10px; border-radius: 20px; font-size: 12px; font-family: 'DM Mono', monospace;
-  background: var(--surface2); border: 1px solid var(--border); color: var(--muted);
+  padding: 4px 11px; border-radius: 999px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em;
+  background: rgba(0,0,0,0.25); color: var(--text2);
 }
 
 /* upload progress */
-.upload-progress-wrap { margin-top: 12px; display: none; }
+.upload-progress-wrap { margin-top: 14px; display: none; }
 .upload-progress-wrap.show { display: block; }
-.progress-track { height: 6px; background: rgba(255,255,255,0.08); border-radius: 3px; overflow: hidden; margin-bottom: 8px; }
-.progress-fill { height: 100%; width: 0%; background: var(--accent); border-radius: 3px; transition: width 0.25s ease; }
-.progress-label { font-size: 12px; color: var(--muted); font-family: 'DM Mono', monospace; text-align: center; }
+.progress-track { height: 6px; background: rgba(255,255,255,0.18); border-radius: 3px; overflow: hidden; margin-bottom: 8px; }
+.progress-fill { height: 100%; width: 0%; background: #fff; border-radius: 3px; transition: width 0.25s ease; }
+.progress-label { font-size: 13px; color: var(--text2); text-align: center; font-variant-numeric: tabular-nums; }
+/* messages: TV Home's toast */
 .notice {
-  margin-top: 12px; padding: 11px 14px; border-radius: 10px; font-size: 13px; line-height: 1.5; display: none;
-  background: rgba(248,113,113,0.08); border: 1px solid rgba(248,113,113,0.3); color: var(--text);
+  margin-top: 14px; padding: 13px 18px; border-radius: 22px; font-size: 14px; line-height: 1.5; display: none;
+  background: var(--dark); border: 1px solid var(--glass-border); color: var(--text);
 }
+.notice::before { content: '!'; display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; margin-right: 10px; border-radius: 50%; background: var(--danger);
+  font-size: 13px; font-weight: 700; vertical-align: -3px; }
 .notice.show { display: block; }
 
 /* the slideshow card */
-.current-card {
-  margin-top: 36px; background: var(--surface);
-  border: 1px solid var(--border); border-radius: var(--radius);
-  padding: 20px 24px;
+.current-card { margin-top: 20px; padding: 22px 24px; }
+.current-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; gap: 12px; }
+.current-title { font-size: 24px; font-weight: 600; }
+.current-name { font-size: 15px; color: var(--text2); line-height: 1.5; }
+.deck-saved {
+  font-size: 13px; font-weight: 600; white-space: nowrap;
+  padding: 5px 12px; border-radius: 999px; background: #fff; color: #111;
+  opacity: 0; transition: opacity 0.25s;
 }
-.current-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 12px; }
-.current-title { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-.current-name { font-size: 14px; font-family: 'DM Mono', monospace; color: var(--text); line-height: 1.5; }
-.deck-saved { font-size: 12px; color: var(--accent2); opacity: 0; transition: opacity 0.25s; white-space: nowrap; }
 .deck-saved.show { opacity: 1; }
-.deck-saved.bad { color: var(--red); }
-.empty { color: var(--muted); font-size: 14px; padding: 28px 0 8px; text-align: center; }
+.deck-saved.bad { background: var(--danger); color: #fff; }
+.empty { color: var(--text2); font-size: 15px; padding: 28px 0 8px; text-align: center; }
 
 /* The strip bleeds to the card's edges and fades out where it continues. */
 .deck-strip-wrap { position: relative; margin: 0 -24px; }
 .deck-strip-wrap .deck-strip { padding-left: 24px; padding-right: 24px; }
-.deck-strip-wrap::before, .deck-strip-wrap::after {
-  content: ''; position: absolute; top: 0; bottom: 10px; width: 56px;
-  pointer-events: none; z-index: 2; opacity: 0; transition: opacity 0.18s ease;
+/* fade the photos out at an edge where more follow (a mask, so the glass shows through) */
+.deck-strip-wrap.more-left .deck-strip { -webkit-mask-image: linear-gradient(90deg, transparent, #000 40px); mask-image: linear-gradient(90deg, transparent, #000 40px); }
+.deck-strip-wrap.more-right .deck-strip { -webkit-mask-image: linear-gradient(270deg, transparent, #000 40px); mask-image: linear-gradient(270deg, transparent, #000 40px); }
+.deck-strip-wrap.more-left.more-right .deck-strip {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 40px, #000 calc(100% - 40px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 40px, #000 calc(100% - 40px), transparent);
 }
-.deck-strip-wrap::before { left: 0; background: linear-gradient(90deg, var(--surface) 20%, transparent); }
-.deck-strip-wrap::after { right: 0; background: linear-gradient(270deg, var(--surface) 20%, transparent); }
-.deck-strip-wrap.more-left::before { opacity: 1; }
-.deck-strip-wrap.more-right::after { opacity: 1; }
 
 .deck-strip {
-  display: flex; align-items: stretch; gap: 14px;
+  display: flex; align-items: stretch; gap: 16px;
   overflow-x: auto; overflow-y: hidden;
-  padding: 26px 2px 14px;
-  scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.22) transparent;
+  padding: 34px 6px 12px;
+  scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.3) transparent;
 }
-.deck-strip::-webkit-scrollbar { height: 8px; }
-.deck-strip::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.22); border-radius: 4px; }
+.deck-strip::-webkit-scrollbar { height: 6px; }
+.deck-strip::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.3); border-radius: 3px; }
 .deck-strip::-webkit-scrollbar-track { background: transparent; }
 .deck-strip::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+/* each photo as one of TV Home's tiles */
 .deck-card {
-  position: relative; flex: 0 0 220px; width: 220px;
-  background: var(--surface2); border: 1px solid rgba(255,255,255,0.07);
-  border-radius: 14px; padding: 10px 10px 14px;
+  position: relative; flex: 0 0 204px; width: 204px;
   cursor: grab;
   touch-action: pan-y;   /* the page still scrolls on touch; horizontal drags are ours */
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
-  transition: border-color 0.15s, box-shadow 0.15s, opacity 0.2s;
+  outline: none;
+  transition: transform 0.15s, opacity 0.2s;
 }
-.deck-card:hover { border-color: rgba(255,255,255,0.18); }
-.deck-card:focus-visible { outline: none; border-color: var(--accent2); box-shadow: 0 0 0 3px rgba(108,99,255,0.25); }
-.deck-card.dragging {
-  cursor: grabbing; pointer-events: none; z-index: 5;
-  border-color: var(--accent2); box-shadow: 0 14px 30px rgba(0,0,0,0.45); transition: none;
-}
+.deck-card:focus-visible .deck-thumb, .deck-card:hover .deck-thumb { box-shadow: 0 0 0 4px #fff; }
+.deck-card:focus-visible { transform: scale(1.04); }
+.deck-card.dragging { cursor: grabbing; pointer-events: none; z-index: 5; transition: none; }
+.deck-card.dragging .deck-thumb { box-shadow: 0 0 0 4px #fff, 0 18px 36px rgba(0,0,0,0.5); }
 .deck-strip.drag-active .deck-card:not(.dragging) { transition: transform 0.18s ease; }
 .deck-card.removing { opacity: 0.35; pointer-events: none; }
 
 /* the photo on the TV right now */
-.deck-card.current { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .deck-current {
-  position: absolute; top: -24px; left: 0;
+  position: absolute; top: -28px; left: 0;
   display: none; align-items: center; gap: 6px;
-  font-size: 12px; font-weight: 700; color: var(--accent2); letter-spacing: 0.02em;
+  padding: 3px 10px; border-radius: 999px; background: #fff; color: #111;
+  font-size: 12px; font-weight: 700;
 }
 .deck-card.current .deck-current { display: flex; }
 .deck-current::before {
-  content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--accent2);
+  content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--live);
   animation: pulse 1.6s ease-in-out infinite;
 }
-.deck-thumb { position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: rgba(0,0,0,0.35); }
+.deck-card.current .deck-thumb { box-shadow: 0 0 0 4px #fff; }
+.deck-thumb {
+  position: relative; aspect-ratio: 16 / 9; border-radius: 22px; overflow: hidden;
+  background: rgba(0,0,0,0.3); transition: box-shadow 0.15s;
+}
 .deck-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
 .deck-pos {
-  position: absolute; top: 8px; left: 8px;
-  min-width: 26px; height: 26px; padding: 0 7px;
+  position: absolute; bottom: 8px; left: 8px;
+  min-width: 26px; height: 26px; padding: 0 8px;
   display: flex; align-items: center; justify-content: center;
-  border-radius: 8px; background: rgba(108,99,255,0.92); color: #fff;
-  font-size: 13px; font-weight: 700;
+  border-radius: 999px; background: var(--dark); color: #fff;
+  font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
 }
 .deck-remove {
   position: absolute; top: 8px; right: 8px;
-  width: 28px; height: 28px; padding: 0;
+  width: 30px; height: 30px; padding: 0;
   display: flex; align-items: center; justify-content: center;
-  background: rgba(10,10,12,0.72); color: rgba(255,255,255,0.9);
-  border: none; border-radius: 8px; font-size: 12px; line-height: 1; cursor: pointer;
-  transition: background 0.15s, color 0.15s;
+  background: var(--dark); color: #fff;
+  border: none; border-radius: 50%; font-size: 12px; line-height: 1; cursor: pointer;
+  transition: background 0.15s;
 }
-.deck-remove:hover, .deck-remove:focus-visible { background: rgba(248,113,113,0.92); color: #fff; outline: none; }
+.deck-remove:hover, .deck-remove:focus-visible { background: var(--danger); outline: none; }
 .deck-name {
-  margin-top: 11px; font-size: 14px; color: var(--text); font-family: 'DM Mono', monospace;
+  margin-top: 12px; text-align: center; font-size: 14px; color: var(--text);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.deck-sub { font-size: 13px; color: var(--muted); margin-top: 3px; }
+.deck-sub { display: none; }
 
 /* seconds per photo */
 .setting-row {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  margin-top: 14px; padding: 12px 14px;
-  background: var(--surface2); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px;
+  margin-top: 16px; padding: 12px 12px 12px 18px;
+  background: rgba(0,0,0,0.22); border-radius: 20px;
 }
-.setting-label { font-size: 14px; color: var(--text); }
-.setting-label small { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.setting-label { font-size: 16px; }
+.setting-label small { display: block; font-size: 13px; color: var(--text2); margin-top: 2px; }
 .select {
   appearance: none; -webkit-appearance: none;
-  padding: 9px 34px 9px 12px; border-radius: 8px;
-  background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23a78bfa' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 12px center;
-  border: 1.5px solid var(--border); color: var(--text);
-  font-family: 'DM Mono', monospace; font-size: 13px; cursor: pointer;
-  transition: border-color 0.2s;
+  padding: 10px 36px 10px 16px; border-radius: 999px;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23111' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 14px center;
+  border: none; color: #111;
+  font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
 }
-.select:hover { border-color: var(--border-active); }
-.select:focus { outline: none; border-color: var(--accent); }
-.select option { background: var(--surface2); color: var(--text); }
+.select:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(255,255,255,0.45); }
+.select option { background: #1c1c22; color: #fff; }
 
-.hint { font-size: 12.5px; color: var(--muted); line-height: 1.6; margin-top: 14px; }
+.hint { font-size: 13px; color: var(--text3); line-height: 1.6; margin-top: 10px; }
 .hint kbd {
-  font-family: 'DM Mono', monospace; font-size: 11px; padding: 1px 6px; border-radius: 5px;
-  background: var(--surface2); border: 1px solid var(--border);
+  font-family: inherit; font-size: 11px; padding: 1px 7px; border-radius: 6px;
+  background: rgba(255,255,255,0.15);
 }
 
 @media (max-width: 520px) {
-  body { padding-top: 28px; }
-  header { margin-bottom: 28px; }
-  h1 { font-size: 27px; }
-  .current-card { padding: 18px 16px; }
+  body { padding-top: 24px; }
+  header { margin-bottom: 26px; }
+  h1 { font-size: 38px; }
+  .subtitle { font-size: 16px; }
+  .current-card { padding: 20px 16px; }
   .deck-strip-wrap { margin: 0 -16px; }
   .deck-strip-wrap .deck-strip { padding-left: 16px; padding-right: 16px; }
-  .deck-card { flex-basis: 180px; width: 180px; }
-  .dropzone { padding: 36px 18px; }
+  .deck-card { flex-basis: 168px; width: 168px; }
+  .deck-thumb { border-radius: 18px; }
+  .dropzone { padding: 32px 18px; }
+  :root { --radius: 24px; }
 }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
+<div class="bg" aria-hidden="true"><div id="bg-a"></div><div id="bg-b"></div></div>
 <header>
-  <div class="logo">TV <span>Home</span></div>
-  <span class="status-dot" id="status">Connected</span>
+  <div class="logo">TV Home</div>
+  <div class="header-right">
+    <span class="status-dot" id="status">Connected</span>
+    <button type="button" class="signout" id="signout" hidden>Sign out</button>
+  </div>
 </header>
 
 <main>
   <h1>Photos</h1>
   <p class="subtitle">The background photos of the TV's Home screen. They change in this order.</p>
 
-  <label class="dropzone" id="dropzone">
+  <label class="dropzone glass" id="dropzone">
     <input type="file" id="file" accept="image/*" multiple>
-    <div class="dz-icon">🖼️</div>
+    <div class="dz-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></div>
     <div class="dz-title">Drop photos here, or tap to choose</div>
     <div class="dz-sub">Big photos are scaled to 4K here before they go to the TV</div>
     <div class="dz-types">
@@ -245,7 +287,7 @@ h1 {
   </div>
   <div class="notice" id="notice"></div>
 
-  <div class="current-card">
+  <div class="current-card glass">
     <div class="current-header">
       <span class="current-title">Slideshow</span>
       <span class="deck-saved" id="saved"></span>
@@ -291,6 +333,7 @@ function api(method, url, data) {
     body: data ? JSON.stringify(data) : undefined,
     cache: 'no-store'
   }).then(r => r.json().catch(() => ({})).then(j => {
+    if (r.status === 401 && j.login) { location.replace('/login'); throw new Error('sign in first'); }
     if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
     return j;
   }));
@@ -338,7 +381,25 @@ $('seconds').addEventListener('change', e => {
     .catch(err => { flashSaved('✕ ' + err.message, true); load(); });
 });
 
+// The page's background: the photo on the TV right now, cross-faded.
+function setBackground(url) {
+  if (!url || url === setBackground.url) return;
+  setBackground.url = url;
+  const a = $('bg-a'), b = $('bg-b');
+  const [from, to] = a.classList.contains('on') ? [a, b] : [b, a];
+  const img = new Image();
+  img.onload = () => {
+    if (setBackground.url !== url) return;
+    to.style.backgroundImage = 'url("' + url.replace(/["\\]/g, '\\$&') + '")';
+    to.classList.add('on'); from.classList.remove('on');
+  };
+  img.src = url;
+}
+
 function apply(info) {
+  $('signout').hidden = !info.password;
+  const bgPhoto = info.photos.find(p => p.name === info.shown) || info.photos[0];
+  if (bgPhoto) setBackground(bgPhoto.thumb);
   if (info.seconds && info.seconds !== seconds) { seconds = info.seconds; summary(); }
   showSeconds();
   if (info.max) maxPhotos = info.max;
@@ -571,6 +632,7 @@ function send(url, blob, onProgress) {
     x.onload = () => {
       let j = {};
       try { j = JSON.parse(x.responseText); } catch (e) {}
+      if (x.status === 401 && j.login) location.replace('/login');
       if (x.status >= 200 && x.status < 300) resolve(j); else reject(new Error(j.error || ('HTTP ' + x.status)));
     };
     x.onerror = () => reject(new Error('TV not reachable'));
@@ -632,6 +694,8 @@ addEventListener('drop', e => e.preventDefault());
 
 load();
 setInterval(() => { if (!busy && !document.hidden) load(); }, 5000);
+$('signout').addEventListener('click', () =>
+  api('POST', '/api/logout', {}).catch(() => {}).then(() => location.replace('/login')));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 </script>
 </body>

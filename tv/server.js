@@ -21,6 +21,7 @@ var fs = require('fs');
 var path = require('path');
 var execFile = require('child_process').execFile;
 var os = require('os');
+var crypto = require('crypto');
 var iconFill = require('./iconfill');
 
 var ROOT = __dirname;
@@ -43,6 +44,7 @@ var DEFAULT_CONFIG = {
   dockSize: 6,     // apps in the dock until you change it
   dockMax: 12,     // the dock's tiles get narrower up to this many
   photoPage: true, // the photo page on the home network (port 8651)
+  photoPassword: '', // if set, the photo page asks for a password (only its hash is kept: pbkdf2-sha256$iterations$salt$hash)
   photoToken: '',  // if set, the photo page needs http://<tv-ip>:8651/?k=<token> once
   photoHosts: [],  // names besides IP addresses, localhost and *.local it answers to
   // LG's promotions and helpers that are never shown as tiles
@@ -52,6 +54,9 @@ var DEFAULT_CONFIG = {
 };
 
 function log(line) { console.log(new Date().toISOString() + ' ' + line); }
+// %-decoding that cannot throw: a malformed address ("/%") would otherwise
+// take the whole server down. null = malformed.
+function decode(s) { try { return decodeURIComponent(s); } catch (e) { return null; } }
 function readJson(file, def) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return def; } }
 function config() {
   var c = readJson(CONFIG_FILE, {});
@@ -59,6 +64,8 @@ function config() {
   Object.keys(DEFAULT_CONFIG).forEach(function (k) { out[k] = k in c ? c[k] : DEFAULT_CONFIG[k]; });
   return out;
 }
+// The settings the Home page sees: everything but the photo page's secrets.
+function publicConfig() { var c = config(); delete c.photoToken; delete c.photoPassword; return c; }
 
 // ---- luna -------------------------------------------------------------------------
 function luna(uri, payload, cb) {
@@ -163,8 +170,26 @@ var photosChanged = false;    // the photo page changed the list: the Home takes
 var showPhoto = null;         // ... and a photo to show right away
 var configChanged = false;    // ... and new settings (seconds per photo)
 
+// Only TV Home itself may use this server. It listens on 127.0.0.1, but web
+// pages in the TV's browser (and web apps) can reach that address too, so:
+// the Host must be a loopback name (no DNS rebinding), a browser's Origin, if
+// sent, must be this server, and POSTs must be application/json (which a page
+// from elsewhere cannot send without a CORS preflight, and none is answered).
+// With --host other than 127.0.0.1 (testing from a PC) the Host is not checked.
+function localAllowed(req) {
+  var host = String(req.headers.host || '');
+  var name = host.toLowerCase().replace(/:\d+$/, '');
+  if (/^127\./.test(HOST) && !(/^127\.\d+\.\d+\.\d+$/.test(name) || name === 'localhost' || name === '[::1]')) return false;
+  var o = req.headers.origin;
+  if (o && o !== 'http://' + host) return false;
+  if (req.method !== 'GET' && !/^application\/json/.test(req.headers['content-type'] || '')) return false;
+  return true;
+}
+
 http.createServer(function (req, res) {
-  var url = decodeURIComponent((req.url || '/').split('?')[0]);
+  var url = decode((req.url || '/').split('?')[0]);
+  if (url === null) return send(res, 400, { error: 'bad address' });
+  if (!localAllowed(req)) return send(res, 403, { error: 'forbidden' });
 
   if (req.method === 'GET' && (url === '/' || url === '/index.html')) {
     res.writeHead(302, { Location: '/ui/index.html' });
@@ -185,7 +210,7 @@ http.createServer(function (req, res) {
   if (req.method === 'GET' && url === '/api/state') {
     return listTiles(function (err, tiles) {
       send(res, err ? 500 : 200, {
-        demo: DEMO, error: err || null, config: config(), tiles: tiles || [],
+        demo: DEMO, error: err || null, config: publicConfig(), tiles: tiles || [],
         order: readJson(STATE_FILE, {}).order || [], dock: readJson(STATE_FILE, {}).dock || null,
         hidden: readJson(STATE_FILE, {}).hidden || [], photos: photos(),
         ip: lanAddress(), photoPort: PHOTO_PORT && config().photoPage ? PHOTO_PORT : 0
@@ -261,7 +286,7 @@ http.createServer(function (req, res) {
       var remote = remoteCmd; remoteCmd = null;
       var list = photosChanged ? photos() : null; photosChanged = false;
       var show = showPhoto; showPhoto = null;
-      var cfg = configChanged ? config() : null; configChanged = false;
+      var cfg = configChanged ? publicConfig() : null; configChanged = false;
       send(res, 200, { ok: true, bench: bench, remote: remote, photos: list, show: show, config: cfg });
     });
   }
@@ -280,6 +305,15 @@ http.createServer(function (req, res) {
 var MAX_PHOTOS = 300;
 var MAX_UPLOAD = 40 * 1024 * 1024;
 var MAX_THUMB = 2 * 1024 * 1024;
+var MAX_TOTAL = 3 * 1024 * 1024 * 1024;   // all photos together, so the TV's storage never fills up
+var MAX_UPLOADING = 2;                    // uploads at the same time (each is held in memory)
+var uploading = 0;
+
+function photoBytes() {
+  return photoNames().reduce(function (sum, n) {
+    try { return sum + fs.statSync(path.join(PHOTOS, n)).size; } catch (e) { return sum; }
+  }, 0);
+}
 
 function hostAllowed(req) {
   var h = String(req.headers.host || '').toLowerCase().replace(/:\d+$/, '').replace(/^\[|\]$/g, '');
@@ -292,14 +326,62 @@ function sameOrigin(req) {
 }
 function cookie(req, name) {
   var m = String(req.headers.cookie || '').match(new RegExp('(?:^|;\\s*)' + name + '=([^;]*)'));
-  return m ? decodeURIComponent(m[1]) : '';
+  return m ? decode(m[1]) || '' : '';
 }
 // The token, if one is set: ?k= once (then a cookie), or Authorization: Bearer.
-function tokenOk(req, query) {
-  var t = config().photoToken;
-  if (!t) return true;
+function tokenMatch(req, query, t) {
   var auth = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
   return query.k === t || auth === t || cookie(req, 'tvhome_k') === t;
+}
+
+// ---- the photo page's password ----
+// config.json keeps only a hash (pbkdf2-sha256$iterations$salt$hash, made by
+// the setup). Signing in gives a cookie that is signed with a key made from
+// that hash: it holds only its expiry, needs no list on the TV (survives
+// restarts), and every cookie stops working as soon as the password changes.
+var SESSION_DAYS = 30;
+var LOGIN_MAX_FAILS = 5, LOGIN_WINDOW = 15 * 60 * 1000;   // per address
+var loginFails = {};
+var checking = 0;
+
+function passwordHash() { var h = config().photoPassword; return typeof h === 'string' ? h : ''; }
+function sessionSig(hash, exp) {
+  var key = crypto.createHash('sha256').update('tvhome-session|' + hash).digest();
+  return crypto.createHmac('sha256', key).update(String(exp)).digest();
+}
+function newSession(hash) {
+  var exp = Date.now() + SESSION_DAYS * 24 * 3600 * 1000;
+  return exp + '.' + sessionSig(hash, exp).toString('hex');
+}
+function sessionOk(req, hash) {
+  var m = /^(\d{1,15})\.([0-9a-f]{64})$/.exec(cookie(req, 'tvhome_s'));
+  if (!m || Number(m[1]) < Date.now()) return false;
+  return crypto.timingSafeEqual(Buffer.from(m[2], 'hex'), sessionSig(hash, m[1]));
+}
+function checkPassword(pw, stored, cb) {
+  var p = stored.split('$'), iter = Number(p[1]);
+  if (p.length !== 4 || p[0] !== 'pbkdf2-sha256' || !(iter >= 1000 && iter <= 5000000)) return cb(false);
+  var salt = Buffer.from(p[2], 'base64'), want = Buffer.from(p[3], 'base64');
+  if (!salt.length || want.length < 16) return cb(false);
+  crypto.pbkdf2(Buffer.from(pw, 'utf8'), salt, iter, want.length, 'sha256', function (err, got) {
+    cb(!err && crypto.timingSafeEqual(got, want));
+  });
+}
+function recentFails(ip) {
+  var now = Date.now();
+  loginFails[ip] = (loginFails[ip] || []).filter(function (t) { return now - t < LOGIN_WINDOW; });
+  if (!loginFails[ip].length) delete loginFails[ip];
+  return loginFails[ip] || [];
+}
+// Signed in, or nothing to sign in with.
+function signedIn(req, query) {
+  var hash = passwordHash(), t = config().photoToken;
+  if (!hash && !t) return true;
+  if (t && tokenMatch(req, query, t)) return true;
+  return !!hash && sessionOk(req, hash);
+}
+function sessionCookie(value, maxAge) {
+  return 'tvhome_s=' + value + '; HttpOnly; SameSite=Strict; Path=/; Max-Age=' + maxAge;
 }
 function magicExt(buf) {
   if (buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return '.jpg';
@@ -318,6 +400,7 @@ function rawBody(req, max, cb) {
   });
   req.on('end', function () { if (!done) { done = true; cb(Buffer.concat(chunks)); } });
   req.on('error', function () { if (!done) { done = true; cb(null); } });
+  req.on('close', function () { if (!done) { done = true; cb(null); } });   // the phone gave up
 }
 function writeAtomic(file, data) {
   fs.writeFileSync(file + '.part', data);
@@ -326,8 +409,8 @@ function writeAtomic(file, data) {
 function thumbOf(n) { return fs.existsSync(path.join(THUMBS, n + '.jpg')) ? '/thumbs/' + encodeURIComponent(n + '.jpg') : photoUrl(n); }
 function photoInfo() {
   return { photos: photoNames().map(function (n) { return { name: n, url: photoUrl(n), thumb: thumbOf(n) }; }),
-           shown: decodeURIComponent(shownPhoto.replace(/^\/photos\//, '')), seconds: config().photoSeconds,
-           max: MAX_PHOTOS };
+           shown: decode(shownPhoto.replace(/^\/photos\//, '')) || '', seconds: config().photoSeconds,
+           max: MAX_PHOTOS, password: !!passwordHash() };
 }
 function savePhotoOrder(names) {
   var st = readJson(STATE_FILE, {});
@@ -338,15 +421,56 @@ function savePhotoOrder(names) {
 
 function photoPage(req, res) {
   var parts = (req.url || '/').split('?');
-  var url = decodeURIComponent(parts[0]);
+  var url = decode(parts[0]);
+  if (url === null) return send(res, 400, { error: 'bad address' });
   var query = {};
   (parts[1] || '').split('&').forEach(function (kv) {
-    var i = kv.indexOf('=');
-    if (i > 0) { try { query[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1)); } catch (e) {} }
+    var i = kv.indexOf('='), v = i > 0 ? decode(kv.slice(i + 1)) : null;
+    if (v !== null) query[kv.slice(0, i)] = v;
   });
   if (!hostAllowed(req)) return send(res, 403, { error: 'use the TV\'s IP address, or add this name to photoHosts in config.json' });
-  if (!tokenOk(req, query)) return send(res, 401, { error: 'token needed: open http://<tv-ip>:' + PHOTO_PORT + '/?k=<token> once' });
   if (req.method !== 'GET' && !sameOrigin(req)) return send(res, 403, { error: 'cross-origin request refused' });
+
+  // Signing in and out: the only routes open without a session.
+  var hash = passwordHash();
+  if (req.method === 'GET' && url === '/login') {
+    if (!hash) { res.writeHead(302, { Location: '/' }); return res.end(); }
+    return sendFile(res, path.join(ROOT, 'photos-ui'), 'login.html');
+  }
+  if (req.method === 'POST' && url === '/api/login') {
+    if (!/^application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'application/json' });
+    var ip = String(req.socket.remoteAddress || '');
+    return body(req, function (b) {
+      if (!hash) return send(res, 200, { ok: true });
+      if (recentFails(ip).length >= LOGIN_MAX_FAILS) return send(res, 429, { error: 'Too many wrong passwords. Try again in 15 minutes.' });
+      if (checking >= 4) return send(res, 503, { error: 'busy, try again in a moment' });
+      checking++;
+      checkPassword(String(b.password || '').slice(0, 256), hash, function (ok) {
+        checking--;
+        if (!ok) {
+          recentFails(ip); (loginFails[ip] = loginFails[ip] || []).push(Date.now());
+          log('photo page: wrong password from ' + ip);
+          return send(res, 401, { error: 'Wrong password.' });
+        }
+        delete loginFails[ip];
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store',
+          'Set-Cookie': sessionCookie(newSession(hash), SESSION_DAYS * 24 * 3600) });
+        res.end(JSON.stringify({ ok: true }));
+      });
+    });
+  }
+  if (req.method === 'POST' && url === '/api/logout') {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Set-Cookie': sessionCookie('', 0) });
+    return res.end(JSON.stringify({ ok: true }));
+  }
+
+  if (!signedIn(req, query)) {
+    if (hash) {
+      if (req.method === 'GET' && (url === '/' || url === '/index.html')) { res.writeHead(302, { Location: '/login' }); return res.end(); }
+      return send(res, 401, { error: 'sign in first', login: true });
+    }
+    return send(res, 401, { error: 'token needed: open http://<tv-ip>:' + PHOTO_PORT + '/?k=<token> once' });
+  }
 
   if (req.method === 'GET' && (url === '/' || url === '/index.html')) {
     // first visit with the token: a cookie, and the token out of the address bar
@@ -365,8 +489,14 @@ function photoPage(req, res) {
   if (req.method === 'POST' && url === '/api/photos') {
     if (!/^application\/octet-stream/.test(req.headers['content-type'] || '') || !req.headers['content-length'])
       return send(res, 415, { error: 'send the photo as application/octet-stream' });
-    if (photoNames().length >= MAX_PHOTOS) return send(res, 409, { error: 'at most ' + MAX_PHOTOS + ' photos' });
+    var len = Number(req.headers['content-length']);
+    if (!(len > 0 && len <= MAX_UPLOAD)) return send(res, 413, { error: 'photo too big (40 MB at most)' });
+    if (uploading >= MAX_UPLOADING) return send(res, 503, { error: 'busy, try again in a moment' });
+    if (photoNames().length + uploading >= MAX_PHOTOS) return send(res, 409, { error: 'at most ' + MAX_PHOTOS + ' photos' });
+    if (photoBytes() + len > MAX_TOTAL) return send(res, 507, { error: 'no room: remove some photos first' });
+    uploading++;
     return rawBody(req, MAX_UPLOAD, function (buf) {
+      uploading--;
       if (!buf) return send(res, 413, { error: 'photo too big (40 MB at most)' });
       var ext = magicExt(buf);
       if (!ext) return send(res, 415, { error: 'not a JPEG, PNG or WebP picture' });
