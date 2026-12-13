@@ -578,6 +578,6 @@ if (PHOTO_PORT && config().photoPage) {
   http.createServer(photoPage)
     .on('error', function (e) { log('photo page: ' + e.message + ' (no photo page)'); })
     .listen(PHOTO_PORT, '0.0.0.0', function () {
-      log('photo page on port ' + PHOTO_PORT + (config().photoToken ? ' (token set)' : ' (no token: anyone on the home network can change the photos)'));
+      log('photo page on port ' + PHOTO_PORT + (passwordHash() ? ' (password set)' : config().photoToken ? ' (token set)' : ' (no password: anyone on the home network can change the photos)'));
     });
 }

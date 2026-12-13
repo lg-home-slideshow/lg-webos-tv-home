@@ -162,8 +162,8 @@ function Read-Secret([string]$Question) {
 
 function Read-NewPassword {
     for ($i = 0; $i -lt 3; $i++) {
-        $p1 = Read-Secret 'New password for the photo page (at least 6 characters)'
-        if ($p1.Length -lt 6) { Write-Host 'Too short: at least 6 characters.' -ForegroundColor Yellow; continue }
+        $p1 = Read-Secret 'New password for the photo page (at least 4 characters)'
+        if ($p1.Length -lt 4) { Write-Host 'Too short: at least 4 characters.' -ForegroundColor Yellow; continue }
         $p2 = Read-Secret 'The same password again'
         if ($p1 -ceq $p2) { return $p1 }
         Write-Host 'The two did not match.' -ForegroundColor Yellow
