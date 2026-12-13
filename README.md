@@ -21,8 +21,9 @@ dock. No banners, no ads, no recommendations.
 
 **From your phone**
 
-- **A photo page** in the browser: add, reorder and remove the photos, show
-  one right away, and set how long each one stays; with an optional password
+- **A photo page** in the browser, in TV Home's own look: add, reorder and
+  remove photos, show one right away, set how long each one stays
+- **An optional password**, so only your household can change the photos
 
 **Safe**
 
@@ -39,10 +40,12 @@ dock. No banners, no ads, no recommendations.
 
 - [What you need](#what-you-need)
 - [Install](#install)
+- [Update](#update)
 - [Using it on the TV](#using-it-on-the-tv)
-- [Photos from your phone](#photos-from-your-phone)
+- [The photo page](#the-photo-page)
 - [The setup menu](#the-setup-menu)
 - [Settings](#settings)
+- [Security and privacy](#security-and-privacy)
 - [Good to know](#good-to-know)
 - [How it works](#how-it-works)
 
@@ -65,19 +68,27 @@ dock. No banners, no ads, no recommendations.
 1. Get the latest `TV-Home.zip` from
    [Releases](https://github.com/lg-home-slideshow/lg-webos-tv-home/releases)
    and unpack it anywhere on your PC.
-2. Put your photos in the `Fotos` folder (or leave it empty and add them from
-   your phone later).
+2. Put your photos in the `Fotos` folder, or leave it empty and add them from
+   your phone later.
 3. Double-click **`Start.cmd`** and choose **1 Install or update**.
-4. Answer the questions: the TV's IP address, the SSH key, the name for the
-   greeting, the language of the date, the clock, seconds per photo, and
-   whether the photo page gets a password.
+4. Answer the questions:
+   - the TV's IP address and the SSH key
+   - the name in the greeting, the language of the date, the clock
+   - seconds per photo
+   - whether the photo page gets a password (typed twice, not shown)
 5. The setup checks the TV, prepares the photos, copies everything over and
-   makes TV Home the Home screen. Your answers are remembered for the next run.
+   makes TV Home the Home screen. Your answers are remembered for the next
+   run (the password is not: only whether one is set).
 
-**Updating:** unpack the new ZIP, copy your `settings.json` over, and run
-**1 Install or update** again. The dock, hidden apps and the photo page's
-settings stay. Photos in `Fotos` replace **all** photos on the TV, including
-those added from the phone; leave `Fotos` empty to keep the TV's photos.
+## Update
+
+1. Unpack the new ZIP and copy your `settings.json` into it.
+2. Leave `Fotos` empty to keep the photos on the TV. Photos in `Fotos`
+   replace **all** photos on the TV, including those added from the phone.
+3. Run **1 Install or update** again.
+
+The dock, hidden apps, the photo page's settings and its password stay. To
+change or remove the password, answer `new` or `-` when the setup asks.
 
 ## Using it on the TV
 
@@ -109,33 +120,40 @@ as well, add it to the dock as above.
 **Finding the TV's IP address:** press ▼ for All apps. The address, and the
 photo page's address, are at the bottom.
 
-## Photos from your phone
+## The photo page
 
 Open **`http://<tv-ip>:8651`** on a phone or computer at home. The address is
 at the bottom of All apps on the TV. Tip: add it to your phone's home screen.
 
 <img src="docs/photo-page.jpg" alt="The photo page on a phone" width="300">
 
-- **Add photos**: tap the box and pick them. Big photos are scaled to 4K and
-  turned upright on the phone first, and their location data is left out.
+The page looks like TV Home: the photo on the TV right now, blurred, behind
+frosted glass.
+
+- **Add photos**: tap the **+** box and pick them. Big photos are scaled to
+  4K and turned upright on the phone first, and their location data is left
+  out.
 - **Reorder**: drag a photo along the strip (on a computer also ◀ ▶ on a
   selected photo). The slideshow follows this order.
-- **Show one now**: tap it. The photo on the TV right now is marked **On TV**.
+- **Show one now**: tap it. The photo on the TV right now has a white ring
+  and **On TV**.
 - **Remove**: ✕ on the photo.
 - **Next photo after**: how long each photo stays, from 10 seconds to an hour.
 
 The TV picks up changes within a few seconds. It keeps up to 300 photos and
 3 GB in all, so its storage never fills up.
 
-The page can only manage the photos, nothing else on the TV, and it refuses
-requests from other websites.
+### Password
 
-**Password:** without one, anyone on your home network can use the page. The
-setup (**1 Install or update**) asks whether to protect it with a password;
-run it again to change or remove the password. Each phone or computer then
-signs in once and stays signed in for 30 days (**Sign out** at the top right).
-After 5 wrong passwords from one device it waits 15 minutes. Only a hash of
-the password is stored on the TV, and changing it signs out every device.
+Without a password, anyone on your home network can use the page. To set
+one, run **1 Install or update** and answer **y** to *Protect the photo page
+with a password?* (at least 4 characters).
+
+- Each phone or computer signs in once and stays signed in for 30 days.
+  **Sign out** is at the top right.
+- After 5 wrong passwords from one device, it has to wait 15 minutes.
+- Changing the password signs out every device.
+- Forgot it? Run the setup again and answer `new`.
 
 ## The setup menu
 
@@ -160,12 +178,30 @@ restart (or `sh /home/root/tv-home/tv-home.sh start`).
 | `photoSeconds` | `30` | seconds per photo (setup, or the photo page) |
 | `dockSize` | `6` | apps in the dock at first |
 | `photoPage` | `true` | `false` switches the photo page off |
-| `photoPassword` | | the photo page's password, as a hash (set by the setup) |
-| `photoToken` | | a key for scripts: `Authorization: Bearer <token>`, or open `http://<tv-ip>:8651/?k=<token>` once |
+| `photoPassword` | | the photo page's password as a hash (setup) |
+| `photoToken` | | a key for scripts: `Authorization: Bearer <token>` |
 | `photoHosts` | `[]` | names the photo page answers to besides IP addresses, `localhost` and `*.local` |
 
-The setup keeps `photoPage`, `photoToken` and `photoHosts` when it updates,
-and the password unless you change it.
+Updates keep `photoPage`, `photoToken`, `photoHosts` and `photoPassword`.
+
+## Security and privacy
+
+- **The photo page can only manage photos.** It cannot launch, install or
+  remove apps, and it serves nothing but its own files and the photos.
+- **Other websites cannot use it.** Like
+  [Glasshouse](https://github.com/rorygallagher2024/glasshouse)'s dashboard,
+  it refuses requests from other sites' pages and from names other than an
+  IP address, `localhost`, `*.local` or `photoHosts` (no DNS rebinding).
+- **With a password**, the photos themselves need a sign-in too. The TV keeps
+  only a salted PBKDF2 hash; the sign-in is an `HttpOnly`, `SameSite=Strict`
+  cookie that stops working as soon as the password changes.
+- **TV Home's own service** (`127.0.0.1:8650`, apps and launching) answers
+  only TV Home: web pages in the TV's browser cannot reach it.
+- **Nothing leaves your home.** The pages load no web fonts or scripts from
+  the internet. Photos are resized on your phone, and their location data is
+  dropped before they are sent.
+- `settings.json` on your PC holds your TV's address and the name in the
+  greeting. Do not pass it on.
 
 ## Good to know
 
@@ -192,8 +228,6 @@ and the password unless you change it.
 - Logs on the TV: `/home/root/tv-home/tv-home.log` and `server.log`.
 - By hand on the TV (over SSH): `sh /home/root/tv-home/tv-home.sh status`,
   `give` (LG's Home back until the next start) and `take` (TV Home again).
-- `settings.json` holds your TV's address and the name in the greeting. Do not
-  pass it on.
 
 ## How it works
 
@@ -205,15 +239,12 @@ and the password unless you change it.
   wake-up. Everything is in memory; a restart undoes it.
 - **`tv/app-qml/`** is TV Home itself, a QML app drawn by the TV's graphics
   chip (Qt Quick).
-- **`tv/server.js`** runs with the TV's own Node.js. On `127.0.0.1:8650`,
-  for TV Home only, it lists the apps and inputs from the app manager, serves
-  their icons and the photos, launches apps and keeps the dock order
-  (`state.json`). Web pages in the TV's browser cannot use it: it refuses
-  requests from other origins and from names other than `127.0.0.1`/`localhost`. On port 8651 it serves the photo page (`tv/photos-ui/`) to
-  the home network; like
-  [Glasshouse](https://github.com/rorygallagher2024/glasshouse)'s dashboard it
-  refuses requests from other websites and from names other than an IP
-  address, `localhost` or `*.local`.
+- **`tv/server.js`** runs with the TV's own Node.js:
+  - on `127.0.0.1:8650`, for TV Home only, it lists the apps and inputs from
+    the app manager, serves their icons and the photos, launches apps and
+    keeps the dock order (`state.json`);
+  - on port 8651 it serves the photo page (`tv/photos-ui/`) to the home
+    network.
 - **`Install-TVHome.ps1`** (Windows) asks the questions, prepares the photos
   and sends everything with **`install.sh`** over one SSH connection;
   `install.sh` checks the TV, installs, links the boot hook
@@ -229,7 +260,7 @@ and the password unless you change it.
 - Replacing the Home app on webOS 10 the way
   [Glasshouse](https://github.com/rorygallagher2024/glasshouse) found out.
 - Design inspired by [PearWebOS](https://github.com/Arnedeklerk/PearWebOS).
-- Photos in the screenshots from [Unsplash](https://unsplash.com): Alexey
+- Photos in the TV screenshots from [Unsplash](https://unsplash.com): Alexey
   Topolyanskiy, Andrew Ridley, Andrew Coelho and Joseph Barrientos.
 
 ## License
