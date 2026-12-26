@@ -5,7 +5,7 @@ A calm, clean **Home screen for rooted LG TVs with webOS 10** (LG's
 dock. No banners, no ads, no recommendations.
 
 **Have a Samsung TV?** There is a version for it here:
-[TV Home for Samsung](https://git.alqu.ch/Avid9777/smasmug-home-tv).
+[TV Home for Samsung](https://github.com/ALQU-IT/smasmug-home-tv/).
 
 ![LG's Home screen and TV Home, side by side](docs/before-after.gif)
 
