@@ -127,6 +127,7 @@ Open **`http://<tv-ip>:8651`** on a phone or computer at home. The address is
 at the bottom of All apps on the TV. Tip: add it to your phone's home screen.
 
 <img src="docs/photo-page.jpg" alt="The photo page on a phone" width="300">
+<img src="docs/photo-page-framing.jpg" alt="Choosing the part of a photo the TV shows" width="300">
 
 The page looks like TV Home: the photo on the TV right now, blurred, behind
 frosted glass.
