@@ -126,6 +126,38 @@ h1 { font-size: 46px; font-weight: 300; letter-spacing: -0.5px; line-height: 1.1
   font-size: 13px; font-weight: 700; vertical-align: -3px; }
 .notice.show { display: block; }
 
+/* choosing the part of a photo the TV shows */
+.framer {
+  width: calc(100% - 24px); max-width: 720px; max-height: calc(100% - 24px); margin: auto; padding: 22px;
+  border: 1px solid var(--glass-border); border-radius: var(--radius); background: #1a1a20; color: var(--text); overflow: auto;
+}
+.framer::backdrop { background: rgba(0,0,0,0.7); }
+.framer h2 { font-size: 22px; font-weight: 600; margin-bottom: 14px; }
+.frame { position: relative; border-radius: 16px; overflow: hidden; background: #000; }
+.frame canvas { display: block; width: 100%; aspect-ratio: 16 / 9; cursor: grab; touch-action: none; outline: none; }
+.frame canvas:active { cursor: grabbing; }
+.frame:focus-within { box-shadow: 0 0 0 3px #fff; }
+/* where the Home screen puts its clock and its dock */
+.frame i { position: absolute; pointer-events: none; }
+.frame .f-clock { left: 6%; top: 8%; font: 200 clamp(26px, 9vw, 66px)/1 var(--font); opacity: 0.75; text-shadow: 0 1px 10px rgba(0,0,0,0.5); }
+.frame .f-dock { left: 7%; right: 7%; bottom: 12.5%; height: 18%; border-radius: 14px; background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.3); }
+.frame-tools { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+.frame-tools input { flex: 1; min-width: 60px; height: 32px; accent-color: #fff; }
+.frame-tools .btn, .frame-go .btn { margin: 0; }
+.frame-tools .btn { padding: 9px 16px; font-size: 14px; }
+.frame-go { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.frame-go .btn:first-child { margin-right: auto; }
+.btn {
+  padding: 12px 22px; border: none; border-radius: 999px; background: #fff; color: #111;
+  font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
+}
+.btn.quiet { background: rgba(255,255,255,0.16); color: #fff; }
+.btn:hover { opacity: 0.88; }
+.btn:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(255,255,255,0.6); }
+.btn[hidden] { display: none; }
+.frame-tools .btn { padding: 9px 16px; font-size: 14px; }
+@media (max-width: 520px) { .framer { padding: 18px; } .frame-go { gap: 8px; } .frame-go .btn { padding: 12px 6px; font-size: 14px; flex: 1 1 auto; } .frame-go .btn:first-child { margin: 0; } }
+
 /* the slideshow card */
 .current-card { margin-top: 20px; padding: 22px 24px; }
 .current-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; gap: 12px; }
@@ -215,7 +247,6 @@ h1 { font-size: 46px; font-weight: 300; letter-spacing: -0.5px; line-height: 1.1
   margin-top: 12px; text-align: center; font-size: 14px; color: var(--text);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.deck-sub { display: none; }
 
 /* seconds per photo */
 .setting-row {
@@ -223,6 +254,7 @@ h1 { font-size: 46px; font-weight: 300; letter-spacing: -0.5px; line-height: 1.1
   margin-top: 16px; padding: 12px 12px 12px 18px;
   background: rgba(0,0,0,0.22); border-radius: 20px;
 }
+.lang-row { margin-top: 20px; padding: 14px 16px 14px 24px; background: var(--glass); border-radius: var(--radius); }
 .setting-label { font-size: 16px; }
 .setting-label small { display: block; font-size: 13px; color: var(--text2); margin-top: 2px; }
 .select {
@@ -275,10 +307,10 @@ h1 { font-size: 46px; font-weight: 300; letter-spacing: -0.5px; line-height: 1.1
     <input type="file" id="file" accept="image/*" multiple>
     <div class="dz-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></div>
     <div class="dz-title">Drop photos here, or tap to choose</div>
-    <div class="dz-sub">Big photos are scaled to 4K here before they go to the TV</div>
+    <div class="dz-sub">Next, you choose which part of each photo the TV shows</div>
     <div class="dz-types">
       <span class="dz-type">JPG</span><span class="dz-type">PNG</span>
-      <span class="dz-type">WEBP</span><span class="dz-type">HEIC</span>
+      <span class="dz-type">WEBP</span>
     </div>
   </label>
   <div class="upload-progress-wrap" id="progress">
@@ -314,10 +346,40 @@ h1 { font-size: 46px; font-weight: 300; letter-spacing: -0.5px; line-height: 1.1
     </div>
     <p class="hint" id="hint">Tap a photo to show it on the TV now. Drag to reorder, or select one and use <kbd>←</kbd> <kbd>→</kbd>.</p>
   </div>
+  <div class="setting-row glass lang-row">
+    <label class="setting-label" for="lang">Language<small>Of this page, on this device</small></label>
+    <select class="select" id="lang">
+      <option value="">Automatic</option>
+      <option value="en">English</option>
+      <option value="it">Italiano</option>
+    </select>
+  </div>
 </main>
 
+<dialog class="framer" id="framer" aria-labelledby="framer-title">
+  <h2 id="framer-title"></h2>
+  <div class="frame">
+    <canvas id="frame" width="1280" height="720" tabindex="0" aria-describedby="frame-hint"></canvas>
+    <i class="f-clock" aria-hidden="true">21:46</i><i class="f-dock" aria-hidden="true"></i>
+  </div>
+  <div class="frame-tools">
+    <label for="zoom">Zoom</label>
+    <input type="range" id="zoom" min="0" max="100" value="0">
+    <button type="button" class="btn quiet" id="frame-centre">Centre</button>
+    <button type="button" class="btn quiet" id="frame-turn">Rotate</button>
+  </div>
+  <p class="hint" id="frame-hint">Drag the photo to move it, pinch or use the slider to zoom. The clock and the dock show where the TV puts them.</p>
+  <div class="frame-go">
+    <button type="button" class="btn quiet" id="frame-cancel">Cancel</button>
+    <button type="button" class="btn quiet" id="frame-all">Add all</button>
+    <button type="button" class="btn" id="frame-add">Add</button>
+  </div>
+</dialog>
+
+<script src="/lang.js"></script>
 <script>
 'use strict';
+Lang.page();
 const $ = id => document.getElementById(id);
 const deckStrip = $('deck-list');
 let photos = [];          // [{name, url, thumb}]
@@ -341,7 +403,7 @@ function api(method, url, data) {
 function setOnline(ok) {
   const s = $('status');
   s.classList.toggle('off', !ok);
-  s.textContent = ok ? 'Connected' : 'TV not reachable';
+  s.textContent = T(ok ? 'Connected' : 'TV not reachable');
 }
 function notice(text) {
   const n = $('notice');
@@ -377,8 +439,8 @@ function showSeconds() {
 $('seconds').addEventListener('change', e => {
   const s = Number(e.target.value);
   api('POST', '/api/settings', { photoSeconds: s })
-    .then(info => { seconds = info.seconds; summary(); flashSaved('✓ New photo every ' + duration(seconds)); })
-    .catch(err => { flashSaved('✕ ' + err.message, true); load(); });
+    .then(info => { seconds = info.seconds; summary(); flashSaved(T('✓ New photo every {0}', duration(seconds))); })
+    .catch(err => { flashSaved('✕ ' + T(err.message), true); load(); });
 });
 
 // The page's background: the photo on the TV right now, cross-faded.
@@ -424,13 +486,13 @@ function render() {
     card.className = 'deck-card';
     card.tabIndex = 0;
     card.dataset.name = p.name;
-    card.setAttribute('aria-label', p.name + ' — tap to show on the TV, drag or use the arrow keys to reorder');
+    card.setAttribute('aria-label', T('{0} — tap to show on the TV, drag or use the arrow keys to reorder', p.name));
     card.innerHTML =
-      '<span class="deck-current">On TV</span>' +
+      '<span class="deck-current">' + T('On TV') + '</span>' +
       '<div class="deck-thumb"><img alt="" draggable="false" loading="lazy">' +
       '<span class="deck-pos"></span>' +
-      '<button type="button" class="deck-remove" title="Remove photo" aria-label="Remove photo">✕</button></div>' +
-      '<div class="deck-name"></div><div class="deck-sub">Photo</div>';
+      '<button type="button" class="deck-remove" title="' + T('Remove photo') + '" aria-label="' + T('Remove photo') + '">✕</button></div>' +
+      '<div class="deck-name"></div>';
     card.querySelector('img').src = p.thumb;
     card.querySelector('img').addEventListener('load', updateStripEdges);
     card.querySelector('.deck-name').textContent = p.name;
@@ -447,8 +509,8 @@ function render() {
 function summary() {
   const n = photos.length;
   $('summary').textContent = n
-    ? n + ' photo' + (n === 1 ? '' : 's') + ' · ' + duration(seconds) + ' each · drag to reorder'
-    : 'No photos yet: add some above.';
+    ? T(n === 1 ? '1 photo · {1} each' : '{0} photos · {1} each · drag to reorder', n, duration(seconds))
+    : T('No photos yet: add some above.');
 }
 function deckCards() { return [...deckStrip.querySelectorAll('.deck-card')]; }
 function cardByName(name) { return deckCards().find(c => c.dataset.name === name); }
@@ -487,25 +549,25 @@ function saveOrder(order) {
   orderTimer = setTimeout(() => {
     photos = order.map(n => photos.find(p => p.name === n)).filter(Boolean);
     api('POST', '/api/photos/order', { order })
-      .then(() => flashSaved('✓ Order saved'))
-      .catch(e => { flashSaved('✕ Could not save order', true); load(); });
+      .then(() => flashSaved(T('✓ Order saved')))
+      .catch(e => { flashSaved(T('✕ Could not save order'), true); load(); });
   }, 400);
 }
 
 function showOnTv(card) {
   const name = card.dataset.name;
   api('POST', '/api/photos/show', { name })
-    .then(() => { shown = name; markCurrent(); flashSaved('✓ On the TV in a few seconds'); })
-    .catch(e => flashSaved('✕ ' + e.message, true));
+    .then(() => { shown = name; markCurrent(); flashSaved(T('✓ On the TV in a few seconds')); })
+    .catch(e => flashSaved('✕ ' + T(e.message), true));
 }
 
 function removePhoto(card) {
   const name = card.dataset.name;
-  if (!confirm('Remove this photo from the TV?')) return;
+  if (!confirm(T('Remove this photo from the TV?'))) return;
   card.classList.add('removing');
   api('POST', '/api/photos/delete', { name })
-    .then(info => { photos = []; apply(info); flashSaved('✓ Removed'); })
-    .catch(e => { card.classList.remove('removing'); flashSaved('✕ ' + e.message, true); });
+    .then(info => { photos = []; apply(info); flashSaved(T('✓ Removed')); })
+    .catch(e => { card.classList.remove('removing'); flashSaved('✕ ' + T(e.message), true); });
 }
 
 // ── drag to reorder ──────────────────────────────────────────────────────────
@@ -593,35 +655,151 @@ deckStrip.addEventListener('scroll', updateStripEdges, { passive: true });
 addEventListener('resize', updateStripEdges);
 
 // ── uploading ────────────────────────────────────────────────────────────────
-// Each photo is drawn into a canvas first: scaled so it still fills a 4K
-// screen, turned upright (the TV ignores EXIF rotation), and without its
-// metadata (no location goes to the TV). A small copy is the thumbnail here.
-function decode(file) {
-  if (window.createImageBitmap) {
-    return createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => decodeImg(file));
-  }
-  return decodeImg(file);
+// Each photo is drawn into a canvas first: the chosen part, in 16:9 and at most
+// 4K, turned upright (the TV ignores EXIF rotation), and without its metadata
+// (no location goes to the TV). A small copy is the thumbnail here.
+// Phones take photos of 50 to 200 megapixels, 200 to 800 MB unpacked: too much
+// for some, above all for many in a row. So the photo stays packed, as an <img>:
+// each drawing then unpacks it only as large as that drawing needs it.
+async function decode(file, original) {
+  try { return await openPhoto(file); } catch (e) {}
+  const head = await new Response(original.slice(0, 16)).text().catch(() => null);
+  if (head === null) throw new Error('the phone no longer gives access to it: choose it again');
+  if (/ftyp(hei|hev|mif|msf)/.test(head)) throw new Error('a HEIC photo, which this browser cannot open: save it as JPEG first');
+  await new Promise(r => setTimeout(r, 1000));   // perhaps short of memory: once more
+  return openPhoto(original);
 }
-function decodeImg(file) {
+function openPhoto(file) {
   return new Promise((resolve, reject) => {
-    const img = new Image();
-    const url = URL.createObjectURL(file);
-    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('cannot read this picture')); };
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.close = () => { URL.revokeObjectURL(url); img.onload = img.onerror = null; img.src = ''; };
+    img.onerror = () => { img.close(); reject(new Error('cannot read this picture')); };
+    img.onload = () => resolve(img);
     img.src = url;
   });
 }
-function scaled(src, coverW, coverH, quality) {
-  const w = src.width, h = src.height;
-  const s = Math.min(1, Math.max(coverW / w, coverH / h));
-  const c = document.createElement('canvas');
-  c.width = Math.max(1, Math.round(w * s));
-  c.height = Math.max(1, Math.round(h * s));
-  const g = c.getContext('2d');
+// Without enough memory a drawing stays empty, and nobody says so. Only for a
+// canvas: a photo drawn this small would be unpacked in full.
+function blank(src) {
+  const c = document.createElement('canvas'), g = c.getContext('2d');
+  c.width = c.height = 8; g.drawImage(src, 0, 0, 8, 8);
+  return !g.getImageData(0, 0, 8, 8).data.some(v => v);
+}
+function smaller(src) {                     // at most 2000 pixels wide or high
+  const k = Math.min(1, 2000 / Math.max(src.width, src.height)), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(src.width * k)); c.height = Math.max(1, Math.round(src.height * k));
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  return c;
+}
+function free(canvas) { canvas.width = canvas.height = 0; }   // its memory at once, not some time later
+// A phone lends the browser the chosen files, and may take them back while the
+// first ones are being framed: copied right away, up to 300 MB.
+function keep(files) {
+  if (files.length < 2) return files;
+  let last = Promise.resolve(), size = 0;
+  return files.map(f => last = last.then(() => (size += f.size) > 3e8 ? f : new Response(f).arrayBuffer().then(b => new Blob([b], { type: f.type }))).catch(() => f));
+}
+// Which part of the photo the TV shows: the middle of the frame (0 to 1, in the
+// photo as turned), how far zoomed in, and quarter turns. At first the whole
+// width or height, centred, and a third from the top so that faces stay in (as the setup cuts them).
+const WIDE = 16 / 9, MAX_ZOOM = 4;
+function sizes(src, f) {
+  const w = f.turn % 2 ? src.height : src.width, h = f.turn % 2 ? src.width : src.height;
+  const cw = Math.min(w, h * WIDE) / f.zoom;
+  return { w, h, cw, ch: cw / WIDE };
+}
+function keepInside(src, f) {
+  const { w, h, cw, ch } = sizes(src, f), x = cw / w / 2, y = ch / h / 2;
+  f.x = Math.min(1 - x, Math.max(x, f.x));
+  f.y = Math.min(1 - y, Math.max(y, f.y));
+  return f;
+}
+function firstFrame(src, turn) {
+  const f = { x: 0.5, y: 0.5, zoom: 1, turn: turn || 0 }, { h, ch } = sizes(src, f);
+  f.y = ((h - ch) / 3 + ch / 2) / h;
+  return f;
+}
+function paint(canvas, src, f) {
+  const g = canvas.getContext('2d'), { w, h, cw } = sizes(src, f), s = canvas.width / cw;
+  g.setTransform(1, 0, 0, 1, 0, 0);
   g.imageSmoothingQuality = 'high';
-  g.drawImage(src, 0, 0, c.width, c.height);
+  g.translate(canvas.width / 2 + (0.5 - f.x) * w * s, canvas.height / 2 + (0.5 - f.y) * h * s);
+  g.rotate(f.turn * Math.PI / 2);
+  g.scale(s, s);
+  g.drawImage(src, -src.width / 2, -src.height / 2);
+}
+// The part for the TV, at most 3840 wide, and the small one for lists out of it.
+async function cut(src, f) {
+  const c = document.createElement('canvas');
+  c.width = Math.max(16, Math.round(Math.min(3840, sizes(src, f).cw)));
+  c.height = Math.round(c.width / WIDE);
+  paint(c, src, f);
+  if (blank(c)) {                           // zoomed far into a huge photo: less sharp, but there
+    const less = smaller(src);
+    paint(c, less, f); free(less);
+    if (blank(c)) { free(c); throw new Error('cannot read this picture'); }
+  }
+  const t = document.createElement('canvas');
+  t.width = Math.min(480, c.width); t.height = Math.round(t.width / WIDE);
+  const g = t.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, t.width, t.height);
+  try { return [await jpeg(c, 0.9), await jpeg(t, 0.8)]; } finally { free(c); free(t); }
+}
+function jpeg(canvas, quality) {
   return new Promise((resolve, reject) =>
-    c.toBlob(b => b ? resolve(b) : reject(new Error('cannot convert this picture')), 'image/jpeg', quality));
+    canvas.toBlob(b => b ? resolve(b) : reject(new Error('cannot convert this picture')), 'image/jpeg', quality));
+}
+
+// The framing window. Gives { frame, all } or, cancelled, null.
+function askFrame(full, title, more) {
+  const box = $('framer'), canvas = $('frame'), zoom = $('zoom');
+  // A smaller copy to move around: the whole one would stutter.
+  const src = smaller(full);
+  let f = firstFrame(src), due = 0;
+  const draw = () => {
+    keepInside(src, f);
+    zoom.value = Math.log(f.zoom) / Math.log(MAX_ZOOM) * 100;
+    if (!due) due = requestAnimationFrame(() => { due = 0; paint(canvas, src, f); });
+  };
+  const zoomTo = z => { f.zoom = Math.min(MAX_ZOOM, Math.max(1, z)); draw(); };
+  const move = (dx, dy) => {              // in frame widths
+    const { w, h, cw } = sizes(src, f);
+    f.x -= dx * cw / w; f.y -= dy * cw / h; draw();
+  };
+  const fingers = new Map();
+  const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); if (fingers.size < 2) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); };
+  canvas.onpointermove = e => {
+    const p = fingers.get(e.pointerId);
+    if (!p) return;
+    const was = fingers.size === 2 ? spread() : 0, n = fingers.size, width = canvas.clientWidth;
+    const dx = (e.clientX - p.x) / width / n, dy = (e.clientY - p.y) / width / n;
+    p.x = e.clientX; p.y = e.clientY;
+    if (was > 10) f.zoom = Math.min(MAX_ZOOM, Math.max(1, f.zoom * spread() / was));
+    move(dx, dy);
+  };
+  canvas.onpointerup = canvas.onpointercancel = e => fingers.delete(e.pointerId);
+  canvas.onwheel = e => { e.preventDefault(); zoomTo(f.zoom * Math.exp(-e.deltaY / 500)); };
+  canvas.onkeydown = e => {
+    const by = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (by) { e.preventDefault(); move(by[0] * 0.02, by[1] * 0.02); }
+    if (e.key === '+' || e.key === '-') zoomTo(f.zoom * (e.key === '+' ? 1.1 : 1 / 1.1));
+  };
+  zoom.oninput = () => zoomTo(Math.pow(MAX_ZOOM, zoom.value / 100));
+  $('frame-centre').onclick = () => { f = { x: 0.5, y: 0.5, zoom: 1, turn: f.turn }; draw(); };
+  $('frame-turn').onclick = () => { f = firstFrame(src, (f.turn + 1) % 4); draw(); };
+  $('framer-title').textContent = title;
+  $('frame-all').hidden = !more;
+  return new Promise(resolve => {
+    let answer = null;
+    const done = a => { answer = a; box.close(); };
+    $('frame-add').onclick = () => done({ frame: f, all: false });
+    $('frame-all').onclick = () => done({ frame: f, all: true });
+    $('frame-cancel').onclick = () => done(null);
+    box.onclose = () => { cancelAnimationFrame(due); free(src); resolve(answer); };   // also Esc and the phone's Back
+    box.showModal();
+    $('frame-add').focus();
+    draw();
+  });
 }
 function send(url, blob, onProgress) {
   return new Promise((resolve, reject) => {
@@ -645,37 +823,52 @@ async function upload(files) {
   files = [...files].filter(f => /^image\//.test(f.type) || /\.(heic|heif|jpe?g|png|webp)$/i.test(f.name));
   if (!files.length || busy) return;
   if (photos.length + files.length > maxPhotos) {
-    notice('The TV keeps at most ' + maxPhotos + ' photos. Remove some first.');
+    notice(T('The TV keeps at most {0} photos. Remove some first.', maxPhotos));
     return;
   }
   busy = true;
   notice('');
   $('dropzone').classList.add('busy');
+  $('progress-label').textContent = ''; $('progress-fill').style.width = '0';
   $('progress').classList.add('show');
-  const failed = [];
+  const failed = [], kept = keep(files);
+  let sending = Promise.resolve(), ask = !!$('framer').showModal, sent = 0, taken = 0;
+  const progress = (name, p) => {
+    $('progress-fill').style.width = ((sent + p) / files.length * 100).toFixed(1) + '%';
+    $('progress-label').textContent = (files.length > 1 ? Math.min(sent + 1, files.length) + ' / ' + files.length + ' · ' : '') + name + ' · ' + Math.round(p * 100) + '%';
+  };
   for (let i = 0; i < files.length; i++) {
     const f = files[i];
-    const label = (files.length > 1 ? (i + 1) + ' / ' + files.length + ' · ' : '') + f.name;
-    const progress = p => {
-      $('progress-fill').style.width = ((i + p) / files.length * 100).toFixed(1) + '%';
-      $('progress-label').textContent = label + ' · ' + Math.round(p * 100) + '%';
-    };
-    progress(0);
+    let img = null;
     try {
-      const img = await decode(f);
-      const full = await scaled(img, 3840, 2160, 0.9);
-      const thumb = await scaled(img, 480, 270, 0.8);
-      if (img.close) img.close();
-      const r = await send('/api/photos', full, p => progress(p * 0.95));
-      await send('/api/thumb?name=' + encodeURIComponent(r.name), thumb).catch(() => {});
-      progress(1);
+      img = await decode(await kept[i], f);
+      if (kept !== files) kept[i] = null;   // the copy goes with the picture
+      let frame = firstFrame(img);
+      if (ask) {
+        const a = await askFrame(img, files.length > 1 ? T('Photo {0} of {1}', i + 1, files.length) : T('Choose what the TV shows'), i < files.length - 1);
+        if (!a) break;                    // cancelled: this one and the rest
+        ask = !a.all; frame = a.frame;
+      }
+      taken++;
+      const [full, thumb] = await cut(img, frame);
+      const before = sending;
+      sending = before.then(async () => {   // the next photo can be framed meanwhile
+        progress(f.name, 0);
+        const r = await send('/api/photos', full, p => progress(f.name, p * 0.95));
+        await send('/api/thumb?name=' + encodeURIComponent(r.name), thumb).catch(() => {});
+        progress(f.name, 1);
+      }).catch(e => { failed.push(f.name + ': ' + T(e.message)); }).then(() => { sent++; });
+      if (!ask) await sending;            // not all of them unpacked at once
     } catch (e) {
-      failed.push(f.name + ': ' + e.message);
-    }
+      if (!img) taken++;
+      failed.push(f.name + ': ' + T(e.message));
+    } finally { if (img) img.close(); }
   }
-  $('progress-label').textContent = (files.length - failed.length) + ' of ' + files.length + ' added';
+  await sending;
+  $('progress-label').textContent = T('{0} of {1} added', taken - failed.length, taken);
+  if (!taken) $('progress').classList.remove('show');
   setTimeout(() => $('progress').classList.remove('show'), 1800);
-  if (failed.length) notice('Not added — ' + failed.join(' · '));
+  if (failed.length) notice(T('Not added — {0}', failed.join(' · ')));
   $('dropzone').classList.remove('busy');
   $('file').value = '';
   busy = false;
@@ -691,6 +884,9 @@ dz.addEventListener('drop', e => upload(e.dataTransfer.files));
 // dropping anywhere else on the page should not open the photo in the tab
 addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', e => e.preventDefault());
+
+$('lang').value = Lang.chosen();
+$('lang').addEventListener('change', e => { Lang.set(e.target.value); Lang.page(); render(); markCurrent(); setOnline(true); });
 
 load();
 setInterval(() => { if (!busy && !document.hidden) load(); }, 5000);

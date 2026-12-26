@@ -72,7 +72,9 @@ button:disabled { opacity: 0.5; cursor: default; transform: none; }
   <input type="password" id="pw" autocomplete="current-password" required autofocus>
   <button type="submit" id="go">Sign in</button>
 </form>
+<script src="/lang.js"></script>
 <script>
+Lang.page();
 const form = document.getElementById('form'), pw = document.getElementById('pw'),
       go = document.getElementById('go'), err = document.getElementById('error');
 form.addEventListener('submit', e => {
@@ -88,7 +90,7 @@ form.addEventListener('submit', e => {
     if (r.ok) { location.replace('/'); return; }
     throw new Error(j.error || ('HTTP ' + r.status));
   })).catch(e => {
-    err.textContent = e.message === 'Failed to fetch' ? 'The TV is not reachable.' : e.message;
+    err.textContent = e.message === 'Failed to fetch' ? T('The TV is not reachable.') : T(e.message);
     err.classList.add('show');
     pw.select();
     go.disabled = false;

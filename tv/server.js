@@ -431,12 +431,13 @@ function photoPage(req, res) {
   if (!hostAllowed(req)) return send(res, 403, { error: 'use the TV\'s IP address, or add this name to photoHosts in config.json' });
   if (req.method !== 'GET' && !sameOrigin(req)) return send(res, 403, { error: 'cross-origin request refused' });
 
-  // Signing in and out: the only routes open without a session.
+  // Signing in and out, and the texts for it: the only routes open without a session.
   var hash = passwordHash();
   if (req.method === 'GET' && url === '/login') {
     if (!hash) { res.writeHead(302, { Location: '/' }); return res.end(); }
     return sendFile(res, path.join(ROOT, 'photos-ui'), 'login.html');
   }
+  if (req.method === 'GET' && url === '/lang.js') return sendFile(res, path.join(ROOT, 'photos-ui'), 'lang.js');   // the sign-in page's texts too
   if (req.method === 'POST' && url === '/api/login') {
     if (!/^application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'application/json' });
     var ip = String(req.socket.remoteAddress || '');

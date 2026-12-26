@@ -21,8 +21,9 @@ dock. No banners, no ads, no recommendations.
 
 **From your phone**
 
-- **A photo page** in the browser, in TV Home's own look: add, reorder and
-  remove photos, show one right away, set how long each one stays
+- **A photo page** in the browser, in TV Home's own look: add photos
+  and choose which part of each the TV shows, reorder and remove them, show
+  one right away, set how long each one stays; in English and Italian
 - **An optional password**, so only your household can change the photos
 
 **Safe**
@@ -130,15 +131,21 @@ at the bottom of All apps on the TV. Tip: add it to your phone's home screen.
 The page looks like TV Home: the photo on the TV right now, blurred, behind
 frosted glass.
 
-- **Add photos**: tap the **+** box and pick them. Big photos are scaled to
-  4K and turned upright on the phone first, and their location data is left
-  out.
+- **Add photos**: tap the **+** box and pick one or more. For each, choose
+  the part the TV shows: drag it, zoom with two fingers or the slider,
+  **Rotate**, **Centre**. Outlines show where the clock and the dock go.
+  **Add all** takes this photo and the rest without asking again. The phone
+  sends only the chosen part, at most 4K, without its location data.
+- **HEIC photos** work only if your browser can open them (Safari can). If
+  not, the page says so: save them as JPEG first.
 - **Reorder**: drag a photo along the strip (on a computer also ◀ ▶ on a
   selected photo). The slideshow follows this order.
 - **Show one now**: tap it. The photo on the TV right now has a white ring
   and **On TV**.
 - **Remove**: ✕ on the photo.
 - **Next photo after**: how long each photo stays, from 10 seconds to an hour.
+- **Language**: English or Italian, by default the phone's own. It changes
+  only this page on this device, not the TV.
 
 The TV picks up changes within a few seconds. It keeps up to 300 photos and
 3 GB in all, so its storage never fills up.
