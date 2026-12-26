@@ -4,6 +4,9 @@ A calm, clean **Home screen for rooted LG TVs with webOS 10** (LG's
 "webOS 25"): your photos in the background, the clock, and your apps in a
 dock. No banners, no ads, no recommendations.
 
+**Have a Samsung TV?** There is a version for it here:
+[TV Home for Samsung](https://git.alqu.ch/Avid9777/smasmug-home-tv).
+
 ![LG's Home screen and TV Home, side by side](docs/before-after.gif)
 
 <sub>▶ [Drag the divider yourself](https://lg-home-slideshow.github.io/lg-webos-tv-home/)</sub>
