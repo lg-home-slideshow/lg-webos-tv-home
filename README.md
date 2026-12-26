@@ -9,7 +9,7 @@ dock. No banners, no ads, no recommendations.
 
 ![LG's Home screen and TV Home, side by side](docs/before-after.gif)
 
-<sub>▶ [Drag the divider yourself](https://lg-home-slideshow.github.io/lg-webos-tv-home/)</sub>
+<sub>▶ [Drag the divider yourself](https://alqu-it.github.io/lg-webos-tv-home/)</sub>
 
 **On the TV**
 
@@ -70,7 +70,7 @@ dock. No banners, no ads, no recommendations.
 ## Install
 
 1. Get the latest `TV-Home.zip` from
-   [Releases](https://github.com/lg-home-slideshow/lg-webos-tv-home/releases)
+   [Releases](https://github.com/ALQU-IT/lg-webos-tv-home/releases)
    and unpack it anywhere on your PC.
 2. Put your photos in the `Fotos` folder, or leave it empty and add them from
    your phone later.
